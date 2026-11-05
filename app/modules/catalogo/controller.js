@@ -1,6 +1,11 @@
 import { escapeHtml, getProducts } from "../../shared/services/product-service.js";
 import { setupThemeToggle } from "../../shared/theme/theme.js?v=2";
 import { availableCatalogLetters, filterCatalogProducts, formatCatalogMoney, productHasStock, stockLabel } from "../../shared/catalog/catalog-utils.js?v=3";
+import { auth } from "../../shared/firebase/firebase-config.js";
+import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+import { getUserProfile } from "../../shared/services/user-service.js";
+import { moduleUrl } from "../../core/routes.js?v=5";
+import { observeCatalogSession } from "../../core/catalog-session.js?v=1";
 
 setupThemeToggle();
 
@@ -17,6 +22,28 @@ const detailClose = document.getElementById("productDetailClose");
 const detailContent = document.getElementById("productDetailContent");
 const detailCode = document.getElementById("detailCode");
 const detailName = document.getElementById("detailName");
+const sessionNotice = document.getElementById("catalogSessionNotice");
+const sessionMessage = document.getElementById("catalogSessionMessage");
+const sessionRetry = document.getElementById("catalogSessionRetry");
+const loginLink = document.getElementById("catalogLogin");
+let catalogLoaded = false, catalogLoading = false, sessionState = "pending";
+
+const session = observeCatalogSession({ auth, subscribe: onAuthStateChanged, getProfile: getUserProfile,
+    openStore: () => location.replace(moduleUrl("tienda").href),
+    onState(state) {
+        sessionState = state.status;
+        document.body.dataset.catalogSession = state.status;
+        sessionNotice.hidden = state.status === "public";
+        sessionMessage.textContent = state.message || "";
+        sessionRetry.hidden = state.status !== "error";
+        loginLink.hidden = state.status !== "public";
+        if (state.status === "public") void loadCatalog();
+        else closeDetail();
+    }
+});
+sessionRetry.addEventListener("click", () => session.retry());
+window.addEventListener("online", () => { if (sessionState === "error") void session.retry(); });
+window.addEventListener("pageshow", event => { if (event.persisted) void session.retry(); });
 
 function withTimeout(promise, milliseconds) {
     let timer;
@@ -116,15 +143,21 @@ detailModal.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeDetail(); });
 
-try {
-    products = await withTimeout(getProducts(), 8000);
-    renderProducts();
-} catch (error) {
-    console.error(error);
-    grid.innerHTML = '<div class="public-empty">No se pudo cargar el catalogo. Revisa tu conexion e intenta nuevamente.</div>';
-    grid.setAttribute("aria-busy", "false");
-    productCount.textContent = "Sin conexion";
-    visibleProductCount.textContent = "0 visibles";
-    statusBox.textContent = "No se pudo conectar con el catalogo.";
-    statusBox.classList.remove("hidden");
+async function loadCatalog() {
+    if (catalogLoaded || catalogLoading) return;
+    catalogLoading = true;
+    try {
+        products = await withTimeout(getProducts(), 8000);
+        catalogLoaded = true;
+        renderProducts();
+        statusBox.classList.add("hidden");
+    } catch (error) {
+        console.error(error);
+        grid.innerHTML = '<div class="public-empty">No se pudo cargar el catalogo. Revisa tu conexion e intenta nuevamente.</div>';
+        grid.setAttribute("aria-busy", "false");
+        productCount.textContent = "Sin conexion";
+        visibleProductCount.textContent = "0 visibles";
+        statusBox.textContent = "No se pudo conectar con el catalogo.";
+        statusBox.classList.remove("hidden");
+    } finally { catalogLoading = false; }
 }

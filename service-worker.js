@@ -1,4 +1,4 @@
-const CACHE_NAME = "productos-sxmy-v39";
+const CACHE_NAME = "productos-sxmy-v40";
 const SDK_CACHE = "productos-sxmy-sdk-v1";
 const APP_SHELL = [
     "./",
@@ -11,6 +11,7 @@ const APP_SHELL = [
     "./app/core/navigation.js?v=9",
     "./app/core/navigation.css?v=7",
     "./app/core/routes.js?v=5",
+    "./app/core/catalog-session.js?v=1",
     "./app/core/view-state.js",
     "./app/core/pwa-register.js?v=3",
     "./app/core/panel-app.js?v=22",
@@ -32,8 +33,8 @@ const APP_SHELL = [
     "./app/shared/styles/utilities.css?v=3",
     "./app/shared/styles/store.css?v=30",
     "./app/shared/styles/backoffice.css?v=35",
-    "./app/modules/catalogo/controller.js?v=4",
-    "./app/modules/catalogo/styles.css?v=2",
+    "./app/modules/catalogo/controller.js?v=5",
+    "./app/modules/catalogo/styles.css?v=3",
     "./app/modules/login/controller.js?v=9",
     "./app/modules/login/styles.css?v=6",
     "./app/modules/productos/view.html?v=2",

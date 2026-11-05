@@ -11,6 +11,9 @@
         border: 0;
     }
     .public-store-page { min-width: 0; padding: 0 !important; background: var(--bg) !important; }
+    .public-store-page:not([data-catalog-session="public"]) .public-store-main { display: none; }
+    .public-login[hidden], .catalog-session-notice[hidden], #catalogSessionRetry[hidden] { display: none; }
+    .catalog-session-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .75rem; min-height: 120px; padding: 2rem 1rem; color: var(--muted); font-size: .85rem; text-align: center; }
     .public-store-header {
         position: sticky !important;
         top: 0 !important;

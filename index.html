@@ -16,10 +16,10 @@
 <link rel="stylesheet" href="app/shared/styles/foundation.css?v=5">
 <link rel="stylesheet" href="app/shared/styles/utilities.css?v=3">
 <link rel="stylesheet" href="app/shared/styles/store.css?v=30">
-<link rel="stylesheet" href="app/modules/catalogo/styles.css?v=2">
+<link rel="stylesheet" href="app/modules/catalogo/styles.css?v=3">
 <link rel="stylesheet" href="app/shared/styles/components.css?v=2">
 </head>
-<body class="store-page public-store-page min-h-screen bg-[#f5f7f8] text-[#111827]">
+<body data-catalog-session="pending" class="store-page public-store-page min-h-screen bg-[#f5f7f8] text-[#111827]">
 <header class="store-header public-store-header">
     <nav class="public-store-nav" aria-label="Navegacion del catalogo">
         <a class="brand-mark" href="index.html" aria-label="Productos SXMY, inicio">
@@ -32,13 +32,18 @@
         </div>
         <div class="public-store-actions">
             <button class="theme-toggle" data-theme-toggle type="button" aria-label="Cambiar tema"></button>
-            <a class="public-login" href="login.html" title="Ingresar al panel">
+            <a id="catalogLogin" class="public-login" href="login.html" title="Ingresar al panel" aria-label="Ingresar al panel" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 7l5 5-5 5M19 12H7M3 3v18"/></svg>
                 <span>Ingresar</span>
             </a>
         </div>
     </nav>
 </header>
+
+<div id="catalogSessionNotice" class="catalog-session-notice" role="status" aria-live="polite">
+    <span id="catalogSessionMessage">Recuperando tu sesion...</span>
+    <button id="catalogSessionRetry" class="btn-light" type="button" hidden>Reintentar</button>
+</div>
 
 <main class="store-main public-store-main">
     <section class="public-store-heading">
@@ -70,7 +75,7 @@
     </section>
 </div>
 
-<script type="module" src="app/modules/catalogo/controller.js?v=4"></script>
+<script type="module" src="app/modules/catalogo/controller.js?v=5"></script>
 <script type="module" src="app/shared/catalog/layout.js?v=3"></script>
 <script src="app/core/pwa-register.js?v=3"></script>
 </body>
