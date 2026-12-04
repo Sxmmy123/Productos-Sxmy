@@ -232,6 +232,14 @@
 
 @media screen {
     #panelWorkspace { min-width: 0; }
+    body[data-panel-session="pending"], body[data-module-loading="true"] { padding-top: 0 !important; }
+    .panel-skeleton { padding: 1rem; border-top: 1px solid var(--line); }
+    .panel-skeleton[hidden] { display: none !important; }
+    .panel-skeleton-toolbar { display: flex; justify-content: space-between; gap: 1rem; margin: .25rem 0 1.25rem; }
+    .panel-skeleton-toolbar i { width: 32%; max-width: 16rem; height: 1.75rem; border-radius: 4px; background: var(--surface-soft); }
+    .panel-skeleton-row { height: 3.25rem; margin-bottom: .5rem; border-bottom: 1px solid var(--line); background: var(--surface-soft); border-radius: 4px; animation: panel-loading 1.4s ease-in-out infinite alternate; }
+    body[data-module-loading="true"] #panelWorkspace > .admin-section[inert] { display: none !important; }
+    .settings-load-error { margin: 0; color: var(--danger); font-size: .75rem; line-height: 1.4; }
     #panelWorkspace > .admin-section { min-width: 0; width: 100%; }
     body[data-panel-session="pending"] #panelWorkspace > .admin-section { visibility: hidden; }
     :root[data-module="tienda"] #panelWorkspace > :is(.admin-topbar, #statusBox),
@@ -250,3 +258,5 @@
     .module-status[hidden], #retryModule[hidden] { display: none !important; }
     #retryModule { padding: .4rem .65rem; }
 }
+@keyframes panel-loading { from { opacity: .45; } to { opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .panel-skeleton-row { animation: none; } }

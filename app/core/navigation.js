@@ -1,6 +1,6 @@
 import { setupThemeToggle } from "../shared/theme/theme.js?v=2";
 import { getPreferences, updatePreferences, preferencesOwner } from "../modules/configuracion/preferences.js";
-import { modules, moduleUrl, resolveModule } from "./routes.js?v=5";
+import { modules, moduleUrl, resolveModule } from "./routes.js?v=6";
 
 const COLLAPSE_KEY = "sxmy-sidebar-collapsed";
 const mobileMenu = window.matchMedia("(max-width: 900px)");
@@ -41,7 +41,7 @@ export function navigationReady(name) {
 }
 
 export function setNavigationUser(user, profile) {
-    const active = Boolean(user) && profile?.activo !== false;
+    const active = Boolean(user) && profile?.activo === true && ["admin", "cajero"].includes(profile.rol);
     const cashier = profile?.rol === "cajero";
     accessResolved = active;
     canManageUsers = active && !cashier;
@@ -61,7 +61,7 @@ export function setNavigationUser(user, profile) {
 function syncSidebar() {
     const mobile = mobileMenu.matches;
     const open = mobile && document.body.classList.contains("sidebar-open");
-    sidebar.inert = mobile && !open;
+    sidebar.inert = !accessResolved || (mobile && !open);
     sidebar.setAttribute("aria-hidden", String(mobile && !open));
     toggles().forEach((button) => button.setAttribute("aria-expanded", String(open)));
     overlay?.setAttribute("aria-hidden", "true");

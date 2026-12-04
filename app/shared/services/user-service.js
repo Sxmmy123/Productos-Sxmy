@@ -14,7 +14,6 @@ import {
     setDoc,
     updateDoc
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
-import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js";
 
 const USERS_COLLECTION = "usuarios";
 const usersRef = collection(db, USERS_COLLECTION);
@@ -67,8 +66,11 @@ export async function updateCashierProfile(uid, { nombre, email, expectedEmail }
         await updateDoc(doc(db, USERS_COLLECTION, uid), { nombre: cleanName, updatedAt: serverTimestamp() });
         return;
     }
-    const update = httpsCallable(getFunctions(app, "us-central1"), "updateCashier");
-    try { await update({ uid, nombre: cleanName, email: cleanEmail, expectedEmail }); }
+    try {
+        const { getFunctions, httpsCallable } = await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-functions.js");
+        const update = httpsCallable(getFunctions(app, "us-central1"), "updateCashier");
+        await update({ uid, nombre: cleanName, email: cleanEmail, expectedEmail });
+    }
     catch (error) {
         if (["functions/not-found", "functions/unavailable", "functions/internal"].includes(error.code)) {
             throw new Error("No se pudo actualizar el correo. Comprueba que updateCashier esta desplegada en Firebase.");
@@ -82,7 +84,7 @@ function normalizeUser(user) {
         uid: user.uid || "",
         nombre: user.nombre || "Cajero",
         email: user.email || "",
-        rol: user.rol || "cajero",
-        activo: user.activo !== false
+        rol: ["admin", "cajero"].includes(user.rol) ? user.rol : "",
+        activo: user.activo === true
     };
 }

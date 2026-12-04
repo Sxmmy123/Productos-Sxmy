@@ -1,11 +1,11 @@
 # Productos SXMY
 
-Catalogo publico y panel de ventas para Productos SXMY. Es una aplicacion web estatica con Firebase y soporte PWA; no requiere un proceso de compilacion.
+Sistema de ventas e inventario para administradores y cajeros de Productos SXMY. Es una aplicacion web estatica con Firebase y soporte PWA; no requiere un proceso de compilacion. No incluye una interfaz de visitante.
 
 ## Entradas
 
-- `index.html`: catalogo publico para clientes.
-- `login.html`: acceso de administradores y cajeros.
+- `index.html`: entrada unica con correo y contrasena. Una sesion guardada abre Tienda sin mostrar el formulario.
+- `login.html`: compatibilidad con enlaces antiguos; redirige al acceso conservando el destino y los mensajes de cuenta.
 - `admin.html`: aplicacion interna. Sus rutas son `#productos`, `#historial`, `#analisis`, `#tienda`, `#compras` y `#cajeros`.
 
 ## Estructura
@@ -14,7 +14,6 @@ Catalogo publico y panel de ventas para Productos SXMY. Es una aplicacion web es
 app/
   core/                  Arranque, navegacion, rutas, estado y PWA
   modules/               Funcionalidad separada por pantalla
-    catalogo/            Tienda publica
     login/               Inicio de sesion
     productos/           Inventario e importacion CSV
     historial/           Notas de venta
@@ -59,9 +58,29 @@ No abras los HTML directamente desde el explorador: los modulos dinamicos y el s
 
 ## Roles
 
-- Publico: consulta el catalogo.
 - Cajero: productos, historial, analisis, tienda y compras.
 - Administrador: todas las funciones anteriores y administracion de cajeros.
+
+## Acceso y carga
+
+La entrada solo descarga autenticacion, estilos e imagen del login: no consulta productos, ventas ni perfiles de visitantes. Firebase restaura la sesion antes de habilitar el formulario. El perfil y el rol se comprueban una sola vez en el panel; una cuenta inexistente, desactivada o sin rol valido no puede activar los modulos.
+
+El panel adelanta los archivos estaticos del modulo mientras se verifica la cuenta, carga Configuracion por separado y conserva sus acciones bloqueadas hasta confirmar el acceso. Se mantiene la persistencia local o de pestana elegida con Mantener sesion iniciada.
+
+El retiro de la interfaz de visitante no modifica las reglas de Firestore. La seguridad de los datos sigue dependiendo de las reglas publicadas en Firebase.
+
+## Tecnologias
+
+- HTML5, CSS3 y JavaScript moderno con ES Modules, sin React, Angular ni Vue.
+- Arquitectura modular con fragmentos HTML y navegacion por hash dentro de `admin.html`.
+- Firebase JavaScript SDK 12.1.0: Authentication para correo/contrasena y sesiones; Cloud Firestore para productos, ventas, compras, usuarios y preferencias.
+- Firebase Security Rules, transacciones, indices y emuladores para permisos y pruebas.
+- Node.js 22, Firebase Admin SDK 13 y Firebase Functions 6 para la funcion privada de cambio de correo de cajeros.
+- API Responses de OpenAI para interpretar listas y proponer nombres/descripciones; no se entrena una red neuronal propia en este repositorio. El nombre del modelo configurado no garantiza su disponibilidad en la cuenta de OpenAI.
+- Cloudinary para subir y optimizar las imagenes de productos.
+- PWA con manifiestos, Service Worker y Cache API; almacenamiento local para preferencias y borradores.
+- Web Audio API para los sonidos del carrito e impresion nativa del navegador para Carta y tickets de 58/80 mm.
+- Node Test Runner y modulos VM para las pruebas automatizadas. La web no necesita un servidor Node.js para ejecutarse; basta un servidor HTTP estatico.
 
 ## Mejoras y puesta en marcha
 

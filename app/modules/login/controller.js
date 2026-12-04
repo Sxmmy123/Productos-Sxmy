@@ -1,15 +1,13 @@
-import { auth } from "../../shared/firebase/firebase-config.js";
+import { auth } from "../../shared/firebase/firebase-app.js";
 import {
     browserLocalPersistence,
     browserSessionPersistence,
     onAuthStateChanged,
     setPersistence,
-    signInWithEmailAndPassword,
-    signOut
+    signInWithEmailAndPassword
 } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
-import { getUserProfile } from "../../shared/services/user-service.js";
 import { setupThemeToggle } from "../../shared/theme/theme.js?v=2";
-import { authenticatedDestination } from "../../core/routes.js?v=5";
+import { authenticatedDestination } from "../../core/routes.js?v=6";
 
 setupThemeToggle();
 
@@ -19,59 +17,80 @@ const password = document.getElementById("password");
 const togglePassword = document.getElementById("togglePassword");
 const rememberSession = document.getElementById("rememberSession");
 const statusBox = document.getElementById("statusBox");
+const progress = document.getElementById("sessionProgress");
+const progressMessage = document.getElementById("sessionMessage");
+const retry = document.getElementById("sessionRetry");
+const submit = form.querySelector('button[type="submit"]');
 const rememberKey = "sxmy-remember-session";
+let redirecting = false, submitting = false, authReady = false;
 
-rememberSession.checked = localStorage.getItem(rememberKey) !== "false";
+try { rememberSession.checked = localStorage.getItem(rememberKey) !== "false"; }
+catch { rememberSession.checked = true; }
 
-let pendingEntry = null;
-let pendingUserId = null;
-let redirecting = false;
-
-function enterSession(user) {
-    if (!user || redirecting) return Promise.resolve();
-    if (pendingUserId === user.uid && pendingEntry) return pendingEntry;
-    pendingUserId = user.uid;
-    pendingEntry = (async () => {
-        const profile = await getUserProfile(user.uid);
-        if (profile?.activo === false) {
-            await signOut(auth);
-            statusBox.textContent = "Este usuario esta desactivado.";
-            return;
-        }
-        redirecting = true;
-        window.location.replace(authenticatedDestination(profile));
-    })().finally(() => {
-        pendingEntry = null;
-        pendingUserId = null;
-    });
-    return pendingEntry;
+function state(value, message = "") {
+    document.body.dataset.loginState = value;
+    const waiting = value === "checking" || value === "redirecting";
+    form.inert = waiting;
+    form.setAttribute("aria-busy", String(waiting || value === "submitting"));
+    progress.hidden = value === "ready" || value === "submitting";
+    progressMessage.textContent = message;
+    retry.hidden = value !== "error";
+    submit.disabled = waiting || value === "submitting";
+    submit.textContent = value === "submitting" ? "Ingresando..." : "Ingresar";
 }
 
-onAuthStateChanged(auth, (user) => {
-    enterSession(user).catch(() => {
-        statusBox.textContent = "No se pudo verificar la sesion. Vuelve a intentarlo.";
-        statusBox.className = "login-status login-status-error";
-    });
+function enterSession(user) {
+    authReady = true;
+    if (redirecting) return;
+    if (!user) { if (!submitting) state("ready"); return; }
+    redirecting = true;
+    state("redirecting", "Abriendo tu tienda...");
+    // Only the panel validates staff access, before enabling any private actions.
+    window.location.replace(authenticatedDestination());
+}
+
+const accessMessages = {
+    inactive: "Este usuario esta desactivado. Contacta al administrador.",
+    profile: "Tu cuenta no tiene un perfil de usuario. Contacta al administrador.",
+    role: "Tu cuenta no tiene acceso al panel. Contacta al administrador."
+};
+const reason = new URLSearchParams(location.search).get("reason");
+if (Object.hasOwn(accessMessages, reason)) {
+    statusBox.textContent = accessMessages[reason];
+    statusBox.className = "login-status login-status-error";
+}
+
+state("checking", "Comprobando tu sesion...");
+onAuthStateChanged(auth, enterSession, () => {
+    authReady = true;
+    state("error", "No se pudo comprobar la sesion. Revisa tu conexion o vuelve a ingresar.");
 });
+retry.addEventListener("click", () => location.reload());
 
-form.addEventListener("submit", async (event) => {
+form.addEventListener("submit", async event => {
     event.preventDefault();
-    statusBox.textContent = "Ingresando...";
+    if (!authReady || submitting || redirecting) return;
+    submitting = true;
+    const credentials = { email: email.value.trim(), password: password.value, remember: rememberSession.checked };
+    state("submitting");
+    statusBox.textContent = "";
     statusBox.className = "login-status";
-    const submit = form.querySelector('button[type="submit"]');
-    submit.disabled = true;
-
     try {
-        localStorage.setItem(rememberKey, String(rememberSession.checked));
-        await setPersistence(auth, rememberSession.checked ? browserLocalPersistence : browserSessionPersistence);
-        const credential = await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
-        await enterSession(credential.user);
+        try { localStorage.setItem(rememberKey, String(credentials.remember)); } catch { /* Optional UI preference. */ }
+        await setPersistence(auth, credentials.remember ? browserLocalPersistence : browserSessionPersistence);
+        const credential = await signInWithEmailAndPassword(auth, credentials.email, credentials.password);
+        enterSession(credential.user);
     } catch (error) {
-        console.error(error);
-        statusBox.textContent = "Correo o contrasena incorrectos, o Auth no esta habilitado.";
+        const messages = {
+            "auth/network-request-failed": "No se pudo conectar. Revisa tu internet e intenta nuevamente.",
+            "auth/too-many-requests": "Demasiados intentos. Espera un momento antes de volver a ingresar.",
+            "auth/user-disabled": "Esta cuenta esta desactivada. Contacta al administrador."
+        };
+        statusBox.textContent = Object.hasOwn(messages, error.code) ? messages[error.code] : "No se pudo ingresar. Revisa el correo y la contrasena.";
         statusBox.className = "login-status login-status-error";
     } finally {
-        submit.disabled = false;
+        submitting = false;
+        if (!redirecting) state("ready");
     }
 });
 

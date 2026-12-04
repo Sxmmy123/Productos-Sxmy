@@ -1,4 +1,4 @@
-const CACHE_NAME = "productos-sxmy-v40";
+const CACHE_NAME = "productos-sxmy-v42";
 const SDK_CACHE = "productos-sxmy-sdk-v1";
 const APP_SHELL = [
     "./",
@@ -8,15 +8,15 @@ const APP_SHELL = [
     "./manifest.webmanifest",
     "./manifest-staff.webmanifest",
     "./app/core/appearance.js?v=4",
-    "./app/core/navigation.js?v=9",
-    "./app/core/navigation.css?v=7",
-    "./app/core/routes.js?v=5",
-    "./app/core/catalog-session.js?v=1",
+    "./app/core/navigation.js?v=11",
+    "./app/core/navigation.css?v=8",
+    "./app/core/routes.js?v=6",
     "./app/core/view-state.js",
     "./app/core/pwa-register.js?v=3",
-    "./app/core/panel-app.js?v=22",
+    "./app/core/panel-app.js?v=24",
     "./app/core/data-cache.js?v=2",
     "./app/shared/firebase/firebase-config.js",
+    "./app/shared/firebase/firebase-app.js",
     "./app/shared/services/product-service.js",
     "./app/shared/services/sales-service.js",
     "./app/shared/services/sales-domain.js",
@@ -33,10 +33,8 @@ const APP_SHELL = [
     "./app/shared/styles/utilities.css?v=3",
     "./app/shared/styles/store.css?v=30",
     "./app/shared/styles/backoffice.css?v=35",
-    "./app/modules/catalogo/controller.js?v=5",
-    "./app/modules/catalogo/styles.css?v=3",
-    "./app/modules/login/controller.js?v=9",
-    "./app/modules/login/styles.css?v=6",
+    "./app/modules/login/controller.js?v=11",
+    "./app/modules/login/styles.css?v=7",
     "./app/modules/productos/view.html?v=2",
     "./app/modules/productos/controller.js?v=5",
     "./app/modules/productos/styles.css?v=3",
@@ -48,7 +46,7 @@ const APP_SHELL = [
     "./app/modules/analisis/controller.js?v=3",
     "./app/modules/analisis/styles.css?v=1",
     "./app/modules/tienda/view.html",
-    "./app/modules/tienda/controller.js?v=12",
+    "./app/modules/tienda/controller.js?v=14",
     "./app/modules/tienda/checkout.css?v=1",
     "./app/modules/tienda/cart-audio.js",
     "./app/modules/tienda/draft-storage.js",
@@ -58,7 +56,7 @@ const APP_SHELL = [
     "./app/modules/cajeros/controller.js?v=3",
     "./app/modules/cajeros/styles.css?v=2",
     "./app/modules/configuracion/view.html",
-    "./app/modules/configuracion/controller.js?v=2",
+    "./app/modules/configuracion/controller.js?v=4",
     "./app/modules/configuracion/styles.css?v=2",
     "./app/modules/configuracion/preferences-domain.js",
     "./app/modules/configuracion/preferences.js",
@@ -109,7 +107,7 @@ self.addEventListener("fetch", (event) => {
                     caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
                     return response;
                 })
-                .catch(() => caches.match(request).then((cached) => cached || caches.match("./index.html")))
+                .catch(() => caches.match(request).then(cached => cached || caches.match(url.pathname.endsWith("/admin.html") ? "./admin.html" : "./index.html")))
         );
         return;
     }

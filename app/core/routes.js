@@ -27,16 +27,16 @@ export function resolveModule(value = location.href) {
 }
 
 export function loginDestination() {
-    const destination = new URL("login.html", base);
+    const destination = new URL("index.html", base);
     destination.searchParams.set("next", `${location.pathname}${location.search}${location.hash}`);
     return destination.href;
 }
 
 export function authenticatedDestination(profile) {
-    let name = "productos";
+    let name = "tienda";
     try {
         const next = new URLSearchParams(location.search).get("next");
-        if (next) name = resolveModule(new URL(next, location.href)) || "productos";
+        if (next) name = resolveModule(new URL(next, location.href)) || "tienda";
     } catch { /* Ignore invalid return addresses. */ }
     if (modules[name].adminOnly && profile?.rol === "cajero") name = "productos";
     return moduleUrl(name).href;

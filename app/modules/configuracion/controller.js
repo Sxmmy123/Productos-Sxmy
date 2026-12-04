@@ -1,8 +1,9 @@
 import { initializePreferences, getPreferences, updatePreferences, preferencesStatus } from "./preferences.js";
 import { setTheme } from "../../shared/theme/theme.js?v=2";
-import { closeSidebar } from "../../core/navigation.js?v=9";
+import { closeSidebar } from "../../core/navigation.js?v=11";
 
 let modal, returnFocus, appliedTheme;
+let currentSession, pendingModal, eventsBound = false;
 const byId = id => document.getElementById(id);
 const fields = {
     settingsTheme: ["general", "theme"], settingsCollapsed: ["general", "sidebarCollapsed"], settingsSounds: ["general", "sounds"], settingsPushbuy: ["general", "pushbuy"],
@@ -50,8 +51,10 @@ function openSettings(tab = "general") {
     byId("settingsClose").focus({ preventScroll: true });
 }
 
-export async function initializeSettings({ user, profile }) {
-    if (!modal) {
+async function ensureSettingsModal() {
+    if (modal) return;
+    if (pendingModal) return pendingModal;
+    pendingModal = (async () => {
         const response = await fetch(new URL("./view.html", import.meta.url));
         if (!response.ok) throw new Error("No se pudo abrir la configuracion.");
         const template = document.createElement("template");
@@ -81,17 +84,44 @@ export async function initializeSettings({ user, profile }) {
             const fallback = [...document.querySelectorAll("[data-sidebar-toggle]")].find(button => button.getClientRects().length);
             (previous || fallback)?.focus({ preventScroll: true });
         });
-        document.addEventListener("click", event => { const button = event.target.closest("[data-open-settings]"); if (button) openSettings(button.dataset.openSettings); });
+        byId("settingsOwner").textContent = currentSession.profile.nombre || currentSession.user.email || "Mi usuario";
+        hydrate();
+    })().finally(() => { pendingModal = null; });
+    return pendingModal;
+}
+
+export function initializeSettings(session) {
+    currentSession = session;
+    if (!eventsBound) {
+        eventsBound = true;
+        document.addEventListener("click", async event => {
+            const button = event.target.closest("[data-open-settings]");
+            if (!button || !currentSession) return;
+            button.setAttribute("aria-busy", "true");
+            byId("settingsLoadError")?.remove();
+            try {
+                await ensureSettingsModal();
+                openSettings(button.dataset.openSettings);
+            } catch {
+                const error = document.createElement("p");
+                error.id = "settingsLoadError";
+                error.className = "settings-load-error";
+                error.setAttribute("role", "alert");
+                error.textContent = "No se pudo cargar Configuracion. Pulsa nuevamente para reintentar.";
+                button.after(error);
+            } finally { button.removeAttribute("aria-busy"); }
+        });
         document.addEventListener("sxmy:preferences-change", () => {
             const theme = getPreferences().general.theme;
             if (theme !== appliedTheme) { setTheme(theme); appliedTheme = theme; }
             hydrate();
         });
         document.addEventListener("sxmy:preferences-status", renderStatus);
-        document.addEventListener("sxmy:module-change", () => { if (modal.open) modal.close(); });
+        document.addEventListener("sxmy:module-change", () => { if (modal?.open) modal.close(); });
         document.addEventListener("sxmy:theme-change", event => updatePreferences({ general: { theme: event.detail.theme } }));
     }
-    byId("settingsOwner").textContent = profile?.nombre || user.email || "Mi usuario";
-    initializePreferences(user.uid);
+    initializePreferences(session.user.uid);
     hydrate();
+    // The form loads alongside the current module, not before it.
+    void ensureSettingsModal().catch(() => {});
 }

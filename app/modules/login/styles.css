@@ -589,4 +589,13 @@
     :root[data-theme="dark"] .login-page {
         background-color: var(--bg) !important;
     }
+    .login-session { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; min-height: 2.5rem; margin-top: 1.2rem; color: var(--muted); font-size: .85rem; }
+    .login-session[hidden], #sessionRetry[hidden] { display: none !important; }
+    .login-session-spinner { width: 1rem; height: 1rem; flex-shrink: 0; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: login-spin .8s linear infinite; }
+    .login-page:is([data-login-state="checking"], [data-login-state="redirecting"]) .login-form { visibility: hidden; }
+    .login-page:is([data-login-state="checking"], [data-login-state="redirecting"]) .login-foot { visibility: hidden; }
+    .login-page[data-login-state="error"] .login-session-spinner { display: none; }
+    .login-submit:disabled { opacity: .65; cursor: wait; }
 }
+@keyframes login-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .login-session-spinner { animation: none; } }

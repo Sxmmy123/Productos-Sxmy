@@ -1,7 +1,7 @@
 {
   "name": "Productos SXMY",
   "short_name": "SXMY",
-  "description": "Catalogo publico de Productos SXMY.",
+  "description": "Acceso a ventas e inventario de Productos SXMY.",
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",
@@ -10,7 +10,8 @@
   "background_color": "#f8f6f3",
   "theme_color": "#0a2c59",
   "categories": [
-    "shopping"
+    "business",
+    "productivity"
   ],
   "lang": "es-BO",
   "icons": [
@@ -35,14 +36,14 @@
   ],
   "shortcuts": [
     {
-      "name": "Catalogo",
-      "short_name": "Catalogo",
-      "url": "./index.html"
+      "name": "Tienda",
+      "short_name": "Tienda",
+      "url": "./admin.html#tienda"
     },
     {
       "name": "Ingresar",
       "short_name": "Ingresar",
-      "url": "./login.html"
+      "url": "./index.html"
     }
   ]
 }

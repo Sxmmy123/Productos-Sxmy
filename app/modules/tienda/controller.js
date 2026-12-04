@@ -1,6 +1,6 @@
 import { escapeHtml, getProducts } from "../../core/data-cache.js?v=2";
 import { formatMoney, saveSale as saveSaleRecord } from "../../core/data-cache.js?v=2";
-import { closeSidebar as closeStoreMenu } from "../../core/navigation.js?v=9";
+import { closeSidebar as closeStoreMenu } from "../../core/navigation.js?v=11";
 import { rememberControls } from "../../core/view-state.js";
 import { renderSaleNote, printSaleNote } from "../../shared/sale-note/renderer.js?v=9";
 import { availableCatalogLetters, filterCatalogProducts, productHasStock, stockLabel } from "../../shared/catalog/catalog-utils.js?v=3";
