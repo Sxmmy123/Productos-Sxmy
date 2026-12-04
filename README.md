@@ -106,7 +106,7 @@ Consulta [el modulo de Compras](app/modules/compras/README.md) y [la configuraci
 
 `npm run build` produce **dist/**, la unica carpeta que se publica en un hosting estatico. No publiques el codigo fuente como si siguiera siendo HTML sin compilacion. `base: './'` permite alojarlo tambien en un subdirectorio.
 
-GitHub Actions comprueba pruebas y compilacion en cada push a main y guarda dist como artefacto. Para GitHub Pages selecciona **Settings > Pages > Source: GitHub Actions** y ejecuta el workflow **Frontend** con **Publicar en Pages** activado. Subir un commit no despliega reglas ni modifica Firestore.
+GitHub Pages utiliza **Settings > Pages > Source: GitHub Actions**, no la raiz de la rama. El workflow **Frontend** comprueba pruebas y compilacion, y publica exclusivamente `dist/` despues de cada push a `main`. Las pull requests solo se verifican, sin publicarse. Tambien se puede ejecutar manualmente con **Publicar en Pages** activado. Subir un commit no despliega reglas ni modifica Firestore.
 
 La PWA genera manifiesto y cache con Workbox al compilar. El codigo y los recursos estaticos se precargan; no se cachean respuestas de OpenAI ni documentos privados en el service worker. Las actualizaciones requieren accion del usuario y no recargan automaticamente una venta abierta. HTTPS o localhost son necesarios para la PWA.
 

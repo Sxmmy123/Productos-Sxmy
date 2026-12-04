@@ -14,3 +14,9 @@ La auditoria completa aun informa cuatro avisos moderados en herramientas de com
 No se crearon ventas, compras ni cajeros en Firestore de produccion durante las pruebas. No se consumio la API de OpenAI, no se cambiaron permisos ni reglas publicadas y no se activo facturacion. Las impresoras fisicas y la cuenta real de OpenAI no forman parte de estas pruebas.
 
 La nueva interfaz requiere Vite en desarrollo y publicar `dist/` en produccion. Los archivos TypeScript no se sirven directamente con Live Server. El README y el workflow de GitHub describen la compilacion y publicacion.
+
+## Correccion de GitHub Pages
+
+La publicacion anterior servia la raiz de `main`, cuyo HTML apuntaba a `/src/main.tsx`. Ademas, la verificacion en Node 22 fallaba con `bad option: --test-isolation=none`, antes de compilar. Se retiro esa opcion innecesaria; las 108 pruebas pasan con el aislamiento normal del ejecutor.
+
+Pages se configuro para GitHub Actions. El workflow ahora publica solo `dist/` despues de verificar cada push a `main`, nunca desde una pull request. La prueba de produccion comprueba explicitamente que el HTML carga JavaScript compilado y no el archivo TypeScript. Login, enlaces antiguos, recursos y registro de la PWA pasan bajo `/Productos-Sxmy/`. Esto no modifica cuentas, reglas ni datos de Firebase.
