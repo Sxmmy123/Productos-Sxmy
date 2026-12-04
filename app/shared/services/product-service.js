@@ -4,6 +4,7 @@ import {
     deleteDoc,
     doc,
     getDocs,
+    runTransaction,
     serverTimestamp,
     setDoc,
     updateDoc
@@ -14,6 +15,21 @@ const productsRef = collection(db, COLLECTION);
 const CLOUDINARY_CLOUD_NAME = "gz9r3pcp";
 const CLOUDINARY_UPLOAD_PRESET = "sxmy_productos";
 const CLOUDINARY_FOLDER = "productos";
+
+export async function adjustProductStock(id, delta) {
+    if (!id || id.includes("/") || !Number.isSafeInteger(delta)) throw new Error("Ajuste de stock no valido.");
+    const ref = doc(db, COLLECTION, id);
+    return runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(ref);
+        if (!snapshot.exists()) throw new Error("El producto ya no existe.");
+        const stock = snapshot.data().stock;
+        if (stock === "" || stock == null) return false;
+        const next = Number(stock) + delta;
+        if (!Number.isSafeInteger(next) || next < 0) throw new Error("Stock insuficiente para el ajuste.");
+        transaction.update(ref, { stock: next, updatedAt: serverTimestamp() });
+        return true;
+    });
+}
 
 export function escapeHtml(value) {
     return String(value ?? "")

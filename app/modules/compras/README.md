@@ -33,4 +33,4 @@ El documento contiene `apiKey`, `model: gpt-6-luna`, `updatedByUid` y `updatedAt
 - Cada operacion tiene un ID estable. Las modificaciones y creaciones guardan una constancia privada en `compras_operaciones` para comprobar reintentos sin duplicar productos ni historial de precios. Los borradores congelan las operaciones cuyo resultado aun no se puede confirmar.
 - Las reglas permiten crear compras a cuentas activas, pero no editar ni borrar las compras registradas. La validacion aritmetica de cada fila se ejecuta en el cliente: las reglas de Firestore no constituyen un validador completo de toda la tabla.
 
-`domain.js` y `controller.js` mantienen la tabla, confirmaciones, borradores por UID, historial y revision de coincidencias. El funcionamiento no depende de servicios de Cloud Functions.
+`domain.js` mantiene los calculos y decisiones. La interfaz React en `src/features/purchases/Purchases.tsx` gestiona tabla, confirmaciones, borradores por UID e historial. El funcionamiento no depende de servicios de Cloud Functions.

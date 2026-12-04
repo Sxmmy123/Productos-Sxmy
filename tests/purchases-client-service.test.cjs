@@ -132,7 +132,7 @@ for (const role of ["admin", "cajero"]) {
 test("the existing private key works without any API registration UI or key-writing service", async () => {
     const h = await harness();
     assert.equal(h.service.saveOpenAIKey, undefined);
-    const view = fs.readFileSync(path.join(__dirname, "../app/modules/compras/view.html"), "utf8");
+    const view = fs.readFileSync(path.join(__dirname, "../src/features/purchases/Purchases.tsx"), "utf8");
     assert.equal(view.includes("purchaseKeyInput"), false);
     await h.service.interpretPurchaseList("list", [{ id: "motor", ...product }]);
     assert.equal(h.calls.length, 1); assert.equal(h.writes.length, 0);

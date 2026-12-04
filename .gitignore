@@ -1,6 +1,12 @@
 .env
 .env.*
 node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.local-logs/
 .vscode/
 *.log
 serviceAccount*.json
