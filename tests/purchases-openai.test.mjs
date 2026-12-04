@@ -56,6 +56,22 @@ test("the variant prompt inherits the header quantity for every priced variant, 
     } });
 });
 
+test("interpretation separates an explicitly listed sale price from purchase costs and leaves missing sales null", async () => {
+    await requestInterpretation({ ...input, texto: "30 motores compra total 270 Bs, PV 15 Bs\n6 testers 270 Bs", fetchImpl: async (_, options) => {
+        const body = JSON.parse(options.body), rowSchema = body.text.format.schema.properties.filas.items;
+        assert.deepEqual(rowSchema.properties.precioVenta.type, ["number", "null"]);
+        assert(rowSchema.required.includes("precioVenta"));
+        assert.match(body.instructions, /EXCLUSIVAMENTE el costo de COMPRA/);
+        assert.match(body.instructions, /Si no hay precio de venta explicito, devuelve null/);
+        assert.match(body.instructions, /no lo deduzcas del costo/);
+        assert.match(body.instructions, /importe 270, tipoPrecio total, precioVenta 15/);
+        assert.match(body.instructions, /tipoPrecio unitario, precioVenta 12.50/);
+        assert.match(body.instructions, /Si solo aparece venta y falta el costo de compra, importe null/);
+        assert.match(body.instructions, /No dividas de nuevo una venta ya indicada por pieza/);
+        return { ok: true, json: async () => ({ status: "completed", output: [{ content: [{ type: "output_text", text: '{"filas":[]}' }] }] }) };
+    } });
+});
+
 test("AI product draft uses the shared model and validates name/description without writing or choosing a sale", async () => {
     const fetchImpl = async (_, options) => {
         const body = JSON.parse(options.body);

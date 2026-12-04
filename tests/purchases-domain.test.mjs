@@ -192,3 +192,53 @@ test("the complete variant order preserves 12 separate rows, inherited quantitie
     assert.equal(prepared.items.length, 12); assert.equal(prepared.changes.length, 0);
     assert.equal(inventoryUnitPrice(result.filas.at(-1)), null, "Two battery cells are not two pieces per bag");
 });
+
+test("explicit sale prices survive interpretation and inventory attachment without filling missing rows", () => {
+    const filas = [32.5, null, undefined, 0].map((precioVenta, i) => ({ nombre: `Sensor nuevo ${i}`, cantidad: 10, unidad: "unid.", importe: 80, tipoPrecio: "total", precioVenta }));
+    const result = server.reconcileInterpretation({ filas }, []);
+    assert.deepEqual(result.filas.map(row => row.precioVentaLista), [32.5, null, null, 0]);
+    const attached = attachInventory(result.filas, []);
+    assert.deepEqual(attached.map(row => row.precioVentaLista), [32.5, null, null, 0]);
+    assert.equal(purchaseSummary(attached).total, 320, "Sales never contribute to the amount purchased");
+    assert.equal(inventoryUnitPrice(attached[0]), 8);
+    const restored = attachInventory(JSON.parse(JSON.stringify(attached)), []);
+    assert.equal(restored[0].precioVentaLista, 32.5);
+    assert.equal(restored[1].precioVentaLista, null);
+});
+
+test("sale prices returned by interpretation reject invalid monetary values", () => {
+    for (const precioVenta of [-1, 1.001, Infinity, NaN, "15", "", 1e7 + 1]) {
+        assert.throws(() => server.reconcileInterpretation({ filas: [{ nombre: "Sensor", cantidad: 1, importe: 8, precioVenta }] }, []), { code: "invalid-argument" });
+    }
+});
+
+test("a listed sale price does not automatically replace existing inventory sales or archive them as a purchase cost", () => {
+    const interpreted = server.reconcileInterpretation({ filas: [{ nombre: product.nombre, cantidad: 6, importe: 60, tipoPrecio: "total", precioVenta: 99 }] }, [product]);
+    const attached = attachInventory(interpreted.filas, [product]);
+    assert.equal(attached[0].precioVentaLista, 99);
+    assert.equal(attached[0].precioVenta, 20);
+    assert.equal(attached[0].cambiarVenta, false);
+    const changes = prepareInventory(buildInventoryUpdate({ rows: attached, requestId: "listed-sale" }), new Map([[product.id, product]]));
+    assert.equal(changes[0].patch.precioCompra, 10);
+    assert.equal(changes[0].patch.precioVenta, 20);
+    const purchase = server.normalizePurchase(payload(attached));
+    assert.equal(purchase.total, 60);
+    assert.equal(purchase.items[0].actualizar, false);
+    assert.equal("precioVenta" in purchase.items[0], false);
+});
+
+test("a sale price without a purchase cost never substitutes the missing cost", () => {
+    const [saleOnly] = server.reconcileInterpretation({ filas: [{ nombre: "Sensor nuevo", cantidad: 10, importe: null, precioVenta: 15 }] }, []).filas;
+    assert.equal(saleOnly.importe, null);
+    assert.equal(saleOnly.precioVentaLista, 15);
+    assert.equal(rowAmounts(saleOnly), null);
+    assert.throws(() => payload([saleOnly]), /Completa cantidad y precio/);
+});
+
+test("new products use the reviewed listed sale per piece, not a quantity-divided sale or an inferred margin", () => {
+    const [interpreted] = server.reconcileInterpretation({ filas: [{ nombre: "Sensor nuevo", cantidad: 30, importe: 270, tipoPrecio: "total", precioVenta: 15.25 }] }, []).filas;
+    const created = newProductValues({ requestId: "listed-new-product", nombre: interpreted.nombre, row: interpreted, precioVenta: interpreted.precioVentaLista });
+    assert.equal(created.precioCompra, 9);
+    assert.equal(created.precioVenta, 15.25);
+    assert.equal(created.imagenUrl, "");
+});

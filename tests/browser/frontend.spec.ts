@@ -109,6 +109,93 @@ test("purchase saves the interpreted list independently from inventory updates",
     "840,00",
   );
 });
+
+test("new purchase products prefill a listed sale price, preserve it in the draft and save the reviewed value", async ({
+  page,
+}) => {
+  await page.goto("/#/compras");
+  await page
+    .getByLabel("Lista de pedido", { exact: true })
+    .fill("12 cautines de madera compra total 240 Bs, venta 32.50 Bs");
+  await page
+    .getByRole("button", { name: "Interpretar lista", exact: true })
+    .click();
+  await expect(page.locator(".purchase-table tbody tr").nth(1)).toContainText(
+    "Venta: 32,50 Bs",
+  );
+  await page.reload();
+  const row = page.locator(".purchase-table tbody tr").nth(1);
+  await row
+    .getByRole("button", { name: "Registrar producto", exact: true })
+    .click();
+  const modal = page.getByRole("dialog"),
+    sale = modal.getByLabel("Precio de venta Bs", { exact: true });
+  await expect(sale).toBeEnabled();
+  await expect(sale).toHaveValue("32.5");
+  await sale.fill("33.25");
+  await page.screenshot({
+    path: "test-results/purchase-listed-sale.png",
+    animations: "disabled",
+  });
+  await modal
+    .getByRole("button", { name: "Confirmar producto", exact: true })
+    .click();
+  await expect(modal).toHaveCount(0);
+  await page.getByRole("link", { name: "Productos", exact: true }).click();
+  await page.getByPlaceholder("Nombre o codigo").fill("Cautin de madera");
+  await expect(page.locator(".products-table tbody tr")).toHaveCount(1);
+  await expect(page.locator(".products-table tbody tr")).toContainText("33,25");
+});
+
+test("missing listed sales stay empty and do not leak from another product on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/#/compras");
+  await page
+    .getByLabel("Lista de pedido", { exact: true })
+    .fill(
+      "12 cautines de madera venta 32.50 Bs; 12 cautines de plastico compra 300 Bs",
+    );
+  await page
+    .getByRole("button", { name: "Interpretar lista", exact: true })
+    .click();
+  const tableRows = page.locator(".purchase-table tbody tr");
+  await tableRows
+    .nth(1)
+    .getByRole("button", { name: "Registrar producto", exact: true })
+    .click();
+  let modal = page.getByRole("dialog");
+  await expect(
+    modal.getByLabel("Precio de venta Bs", { exact: true }),
+  ).toHaveValue("32.5");
+  await expect(
+    modal.getByRole("button", { name: "Confirmar producto", exact: true }),
+  ).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await tableRows
+    .nth(2)
+    .getByRole("button", { name: "Registrar producto", exact: true })
+    .click();
+  modal = page.getByRole("dialog");
+  await expect(
+    modal.getByLabel("Precio de venta Bs", { exact: true }),
+  ).toBeEnabled();
+  await expect(
+    modal.getByLabel("Precio de venta Bs", { exact: true }),
+  ).toHaveValue("");
+  await modal
+    .getByRole("button", { name: "Confirmar producto", exact: true })
+    .click();
+  await expect(modal).toContainText("Escribe el precio de venta.");
+  const bounds = await modal.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.width).toBeLessThanOrEqual(360);
+  await page.screenshot({
+    path: "test-results/purchase-no-sale-mobile.png",
+    animations: "disabled",
+  });
+});
 for (const width of [360, 768, 1440])
   test(`responsive ${width}px: modules, theme and layout`, async ({ page }) => {
     const errors: string[] = [];

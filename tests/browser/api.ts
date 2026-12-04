@@ -152,6 +152,7 @@ export const api: any = {
         tipoPrecio: "total",
         incluir: true,
         actualizar: false,
+        precioVentaLista: 99,
       },
       {
         id: "row2",
@@ -162,6 +163,7 @@ export const api: any = {
         tipoPrecio: "total",
         incluir: true,
         actualizar: false,
+        precioVentaLista: 32.5,
       },
       {
         id: "row3",

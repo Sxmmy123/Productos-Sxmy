@@ -109,10 +109,11 @@ function reconcileInterpretation(result, products, aliases = new Map()) {
             const product = resolved || suggested;
             const cantidad = Number.isInteger(row.cantidad) && row.cantidad > 0 && row.cantidad <= 100000 ? row.cantidad : null;
             const importe = row.importe == null ? null : cents(row.importe) / 100;
+            const precioVentaLista = row.precioVenta == null ? null : cents(row.precioVenta) / 100;
             return {
                 id: `fila-${index + 1}`, nombreOriginal, nombre: resolved?.nombre || nombreOriginal,
                 descripcion: text(row.descripcion || "", 1000), detallesIA: typeof row.descripcion === "string" && Boolean(row.descripcion.trim()),
-                cantidad, unidad: text(row.unidad || "unid.", 40), importe,
+                cantidad, unidad: text(row.unidad || "unid.", 40), importe, precioVentaLista,
                 unidadesPorPaquete: Number.isInteger(row.unidadesPorPaquete) && row.unidadesPorPaquete > 0 && row.unidadesPorPaquete <= 100000 ? row.unidadesPorPaquete : null,
                 tipoPrecio: row.tipoPrecio === "unitario" ? "unitario" : "total",
                 productId: product?.id || "", confirmado: Boolean(resolved),

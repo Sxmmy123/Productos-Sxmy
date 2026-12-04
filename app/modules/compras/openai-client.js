@@ -8,11 +8,11 @@ const schema = {
             type: "object", additionalProperties: false,
             properties: {
                 nombre: { type: "string" }, descripcion: { type: "string" }, cantidad: { type: ["integer", "null"] }, unidad: { type: "string" }, unidadesPorPaquete: { type: ["integer", "null"] },
-                importe: nullableNumber, tipoPrecio: { type: "string", enum: ["total", "unitario"] },
+                importe: nullableNumber, tipoPrecio: { type: "string", enum: ["total", "unitario"] }, precioVenta: nullableNumber,
                 productId: nullableString, candidatos: { type: "array", items: { type: "string" } },
                 grupo: nullableString
             },
-            required: ["nombre", "descripcion", "cantidad", "unidad", "unidadesPorPaquete", "importe", "tipoPrecio", "productId", "candidatos", "grupo"]
+            required: ["nombre", "descripcion", "cantidad", "unidad", "unidadesPorPaquete", "importe", "tipoPrecio", "precioVenta", "productId", "candidatos", "grupo"]
         } },
         totalDeclarado: nullableNumber, avisos: { type: "array", items: { type: "string" } }
     }, required: ["filas", "totalDeclarado", "avisos"]
@@ -25,7 +25,10 @@ Ejemplo: "12 Cautines economicos\nDe madera a 240\nDe plastico 300Bs" => Cautin 
 Ejemplo: "20 Conectores banana macho\nSimple 30Bs\nCon tornillo 40Bs" => Conector banana macho simple, cantidad 20, importe 30, tipoPrecio total (1.50 Bs/unidad); Conector banana macho con tornillo, cantidad 20, importe 40, tipoPrecio total (2 Bs/unidad). La misma regla vale para hembra simple y hembra reforzado y para cualquier otro producto.
 Si una variante SI indica su propia cantidad, esa cantidad prevalece sobre el encabezado. Solo reparte la cantidad si el texto dice expresamente que es un total compartido o una mezcla: "20 en total: 8 simples y 12 con tornillo" son 8 y 12, no 20 de cada uno. Una eleccion expresamente indicada con "o", "alternativa" o "elegir" no es una compra de ambas opciones; no la dupliques. Si ese reparto o eleccion no esta indicado, aplica la cantidad del encabezado a cada variante con precio. Deja cantidad null solo si no existe cantidad explicita ni un encabezado del que heredarla, o si un total compartido explicito no tiene reparto suficiente.
 unidadesPorPaquete solo si el texto indica expresamente cuantas piezas contiene cada bolsa/caja/paquete; si no, null. No uses voltajes, numero de celdas o medidas como cantidad de piezas.
-importe es el valor monetario escrito, no un calculo. Asume tipoPrecio total (6 testers 270Bs = total 270); unitario solo cuando dice expresamente por unidad/cada uno. Nunca rellenes importes ausentes con el precio del catalogo.
+importe es EXCLUSIVAMENTE el costo de COMPRA escrito, nunca el precio de venta ni la suma de compra y venta. Asume tipoPrecio total (6 testers 270Bs = total 270); unitario cuando dice expresamente por unidad/cada uno o cuando una columna o etiqueta indica precio de compra (precio compra, P. compra, PC o P.C.) sin decir total. Una etiqueta compra total, importe o subtotal de compra prevalece y es total. Nunca rellenes importes ausentes con el precio del catalogo.
+PRECIO DE VENTA OPCIONAL: precioVenta es el precio de venta POR UNIDAD de inventario, en bolivianos, solo cuando la lista lo indica expresamente para ese producto (precio de venta, venta, P. venta, PV, P.V. o PVP; tambien en encabezados de tablas). Reconoce decimales con punto o coma. Si no hay precio de venta explicito, devuelve null; no lo deduzcas del costo, de margenes, del catalogo, de otra fila o de otra variante. Un precio sin etiqueta de venta sigue siendo compra. Un cero de venta escrito expresamente es 0, no null. No crees otra fila por la venta ni la sumes al total comprado.
+Ejemplo: "30 motorreductores, compra total 270 Bs, venta 15 Bs" => cantidad 30, importe 270, tipoPrecio total, precioVenta 15. "10 sensores, compra por unidad 8 Bs, P.V. 12,50 Bs" => cantidad 10, importe 8, tipoPrecio unitario, precioVenta 12.50. "6 testers 270 Bs" => importe 270, tipoPrecio total, precioVenta null. Si solo aparece venta y falta el costo de compra, importe null; no uses la venta como compra.
+Si dice expresamente venta total de varias unidades, conviertela a venta unitaria solo cuando la cantidad de piezas sea conocida, redondeando a dos decimales; si no es conocida, precioVenta null y un aviso concreto. Para bolsas o paquetes, la venta por unidad es por pieza de inventario, no por bolsa: convierte una venta expresamente por paquete solo si unidadesPorPaquete es conocido. No dividas de nuevo una venta ya indicada por pieza.
 No conviertas el total de la lista en un producto. totalDeclarado solo si aparece expresamente, sin calcularlo. No inventes cantidades ni precios. No hagas preguntas ni pidas revisar o confirmar coincidencias; los candidatos se eligen en la tabla. En avisos solo errores concretos de datos, sin preguntas. Maximo 200 filas.`;
 
 export function validApiKey(value) {

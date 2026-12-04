@@ -270,7 +270,7 @@ export default function Purchases() {
       row: purchaseRow(row),
       nombre: row.nombre,
       descripcion: "",
-      precioVenta: "" as string | number,
+      precioVenta: (row.precioVentaLista ?? "") as string | number,
     };
     setNewProduct(initial);
     setProblem("");
@@ -775,14 +775,21 @@ export default function Purchases() {
                             </Stack>
                           )}
                           {!row.confirmado && (
-                            <Button
-                              size="compact-xs"
-                              variant="light"
-                              disabled={busy || frozen || unit == null}
-                              onClick={() => openNew(row)}
-                            >
-                              Registrar producto
-                            </Button>
+                            <Stack gap={4} align="flex-start">
+                              <Button
+                                size="compact-xs"
+                                variant="light"
+                                disabled={busy || frozen || unit == null}
+                                onClick={() => openNew(row)}
+                              >
+                                Registrar producto
+                              </Button>
+                              {row.precioVentaLista != null && (
+                                <Text size="xs" c="dimmed">
+                                  Venta: {money(row.precioVentaLista)} Bs
+                                </Text>
+                              )}
+                            </Stack>
                           )}
                         </Table.Td>
                       </Table.Tr>
