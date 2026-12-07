@@ -16,7 +16,6 @@ import {
   NumberInput,
   Select,
   Stack,
-  Switch,
   Table,
   Tabs,
   Text,
@@ -39,7 +38,14 @@ import { api } from "@/api";
 import { definiteFailure } from "../../core/errors";
 import { useProducts, useRefreshProducts } from "../../core/data";
 import { useSession } from "../../core/session";
-import { Busy, Confirm, Empty, Failure, Tool } from "../../components/common";
+import {
+  Busy,
+  Confirm,
+  Empty,
+  Failure,
+  Tool,
+  Toggle,
+} from "../../components/common";
 import { errorText, money, today, type Product } from "../../types";
 import {
   attachInventory,
@@ -460,11 +466,12 @@ export default function Purchases() {
                     </Button>
                   )}
                 </FileButton>
-                <Switch
+                <Toggle
                   label="Recordar unidades por paquete"
+                  description="Usa compras anteriores para completar cuantas piezas contiene una bolsa, caja o paquete cuando hay una coincidencia unica."
                   checked={useMemory}
                   disabled={busy || frozen}
-                  onChange={(e) => setUseMemory(e.currentTarget.checked)}
+                  onChange={setUseMemory}
                 />
               </Group>
               {memory.error && (
@@ -731,14 +738,14 @@ export default function Purchases() {
                                 }
                               />
                               {row.actualizar && (
-                                <Switch
+                                <Toggle
                                   label="Cambiar venta"
-                                  size="xs"
+                                  description="Habilita la edicion del precio de venta. Solo se guarda al confirmar Aplicar al inventario."
                                   checked={!!row.cambiarVenta}
                                   disabled={busy || frozen}
-                                  onChange={(e) =>
+                                  onChange={(cambiarVenta) =>
                                     rowPatch(row.id, {
-                                      cambiarVenta: e.currentTarget.checked,
+                                      cambiarVenta,
                                       precioVenta:
                                         row.precioVenta ?? row.expectedVenta,
                                     })

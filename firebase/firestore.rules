@@ -97,7 +97,16 @@ service cloud.firestore {
         && request.resource.data.total >= 0
         && request.resource.data.descuento >= 0
         && request.resource.data.items.size() > 0;
-      allow update, delete: if false;
+      allow update: if staff()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['cliente', 'clienteActualizadoPorUid', 'clienteActualizadoAt'])
+        && request.resource.data.cliente is string
+        && request.resource.data.cliente.size() > 0
+        && request.resource.data.cliente.size() <= 200
+        && request.resource.data.cliente.matches('.*[^\\s].*')
+        && request.resource.data.clienteActualizadoPorUid == request.auth.uid
+        && request.resource.data.clienteActualizadoAt == request.time;
+      allow delete: if false;
     }
   }
 }

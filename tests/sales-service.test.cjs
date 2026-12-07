@@ -83,6 +83,49 @@ async function harness() {
 }
 const order = (uid, id, cantidad = 1) => ({ requestId: id, vendedorUid: uid, items: [{ productId: 'motor', cantidad, precio: 20 }], descuento: 0 });
 
+for (const uid of ['a', 'b']) test(`${uid} can correct only the customer without changing the sale, counter or stock`, async () => {
+    const h = await harness(), id = 'order-000000000001';
+    const original = await h.service.saveSale(order('a', id));
+    const counter = JSON.stringify(h.docs.get('contadores/ventas')), stock = h.docs.get('productos/motor').stock;
+    h.auth.currentUser = { uid };
+    const updated = await h.service.updateSaleCustomer(id, { cliente: '  Samuel Sxmy  ', expectedCliente: original.cliente });
+    assert.equal(updated.cliente, 'Samuel Sxmy');
+    const saved = h.docs.get('ventas/' + id);
+    assert.equal(saved.clienteActualizadoPorUid, uid);
+    assert(saved.clienteActualizadoAt instanceof Date);
+    assert.equal(updated.total, original.total);
+    assert.equal(updated.numero, original.numero);
+    assert.equal(JSON.stringify(updated.items), JSON.stringify(original.items));
+    assert.equal(JSON.stringify(h.docs.get('contadores/ventas')), counter);
+    assert.equal(h.docs.get('productos/motor').stock, stock);
+});
+
+test('customer corrections validate names, active roles and missing notes, and reject stale edits', async () => {
+    const h = await harness(), id = 'order-000000000001';
+    await h.service.saveSale(order('a', id));
+    for (const cliente of ['', '   ', 'x'.repeat(201), 10]) await assert.rejects(h.service.updateSaleCustomer(id, { cliente, expectedCliente: 'Cliente' }), { code: 'invalid-argument' });
+    await h.service.updateSaleCustomer(id, { cliente: 'Ana', expectedCliente: 'Cliente' });
+    await assert.rejects(h.service.updateSaleCustomer(id, { cliente: 'Pedro', expectedCliente: 'Cliente' }), { code: 'aborted' });
+    assert.equal(h.docs.get('ventas/' + id).cliente, 'Ana');
+    await assert.rejects(h.service.updateSaleCustomer('missing-note', { cliente: 'Ana', expectedCliente: 'Cliente' }), { code: 'not-found' });
+    h.put('usuarios/a', { rol: 'admin', activo: false });
+    await assert.rejects(h.service.updateSaleCustomer(id, { cliente: 'Pedro', expectedCliente: 'Ana' }), { code: 'permission-denied' });
+    assert.equal(h.docs.get('ventas/' + id).cliente, 'Ana');
+});
+
+test('failed customer edits commit nothing and a repeated confirmed name is idempotent', async () => {
+    const h = await harness(), id = 'order-000000000001';
+    await h.service.saveSale(order('a', id));
+    h.setFail(true);
+    await assert.rejects(h.service.updateSaleCustomer(id, { cliente: 'Ana', expectedCliente: 'Cliente' }), { code: 'unavailable' });
+    assert.equal(h.docs.get('ventas/' + id).cliente, 'Cliente');
+    h.setFail(false);
+    await h.service.updateSaleCustomer(id, { cliente: 'Ana', expectedCliente: 'Cliente' });
+    const first = JSON.stringify(h.docs.get('ventas/' + id));
+    await h.service.updateSaleCustomer(id, { cliente: 'Ana', expectedCliente: 'Cliente' });
+    assert.equal(JSON.stringify(h.docs.get('ventas/' + id)), first);
+});
+
 test('two cashiers get unique numbers and subtract from current stock', async () => {
     const h = await harness();
     const one = h.service.saveSale(order('a', 'order-000000000001', 2));

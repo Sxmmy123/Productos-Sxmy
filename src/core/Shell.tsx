@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   Burger,
-  Switch,
   Tooltip,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
@@ -38,7 +37,7 @@ import {
 import { usePreferences, useSession } from "./session";
 import { useProducts } from "./data";
 import { lowStock } from "../../app/shared/services/sales-domain.js";
-import { Busy, Confirm, Tool } from "../components/common";
+import { Busy, Confirm, Tool, Toggle } from "../components/common";
 import Settings from "../components/Settings";
 import GlobalSearch from "../components/GlobalSearch";
 const Pos = lazy(() => import("../features/pos/Pos"));
@@ -195,36 +194,56 @@ export default function Shell() {
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-theme">
-            <Sun size={16} />
-            <Switch
-              aria-label="Modo oscuro"
-              checked={settings.general.theme === "dark"}
-              onChange={(e) =>
-                update({
-                  general: {
-                    theme: e.currentTarget.checked ? "dark" : "light",
-                  },
-                })
+            <Tooltip
+              label={
+                settings.general.theme === "dark"
+                  ? "Cambiar a modo claro"
+                  : "Cambiar a modo oscuro"
               }
-              thumbIcon={
-                settings.general.theme === "dark" ? (
-                  <Moon size={11} />
-                ) : (
-                  <Sun size={11} />
-                )
-              }
-              size="md"
-            />
-            <Moon size={16} />
+              withArrow
+              events={{ hover: true, focus: true, touch: true }}
+            >
+              <button
+                className="theme-toggle"
+                aria-label={
+                  settings.general.theme === "dark"
+                    ? "Activar modo claro"
+                    : "Activar modo oscuro"
+                }
+                aria-pressed={settings.general.theme === "dark"}
+                onClick={() =>
+                  update({
+                    general: {
+                      theme:
+                        settings.general.theme === "dark" ? "light" : "dark",
+                    },
+                  })
+                }
+              >
+                <span key={settings.general.theme} className="theme-glyph">
+                  {settings.general.theme === "dark" ? (
+                    <Moon size={21} />
+                  ) : (
+                    <Sun size={21} />
+                  )}
+                </span>
+              </button>
+            </Tooltip>
           </div>
-          <div className="sidebar-touch">
-            <Switch
-              label={collapsed ? undefined : "Modo tactil"}
-              aria-label="Modo tactil"
+          <div className="sidebar-toggles">
+            <Toggle
+              label="Pushbuy"
+              description="Agrega una unidad al tocar un producto. Sustituye los botones + y -; puedes quitar unidades desde el carrito."
+              checked={settings.general.pushbuy}
+              collapsed={!!collapsed}
+              onChange={(pushbuy) => update({ general: { pushbuy } })}
+            />
+            <Toggle
+              label="Modo tactil"
+              description="Aumenta el tamano de los botones y controles de cantidad para usarlos con los dedos. Se guarda solo en este dispositivo."
+              collapsed={!!collapsed}
               checked={touch}
-              size="xs"
-              onChange={(event) => {
-                const next = event.currentTarget.checked;
+              onChange={(next) => {
                 setTouch(next);
                 try {
                   localStorage.setItem(
@@ -238,8 +257,7 @@ export default function Shell() {
             />
           </div>
           <Tooltip
-            label="Mi configuracion"
-            disabled={!collapsed}
+            label="Sonidos de venta y formato de impresion"
             position="right"
           >
             <button
@@ -272,15 +290,29 @@ export default function Shell() {
               <span>Salir</span>
             </button>
           </Tooltip>
-          <button
-            className="sidebar-collapse"
-            onClick={() =>
-              update({ general: { sidebarCollapsed: !collapsed } })
+          <Tooltip
+            label={
+              collapsed
+                ? "Mostrar nombres de los modulos"
+                : "Contraer el menu y conservar los iconos"
             }
-            aria-label={collapsed ? "Expandir menu" : "Contraer menu"}
+            position="right"
+            withArrow
           >
-            {collapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
-          </button>
+            <button
+              className="sidebar-collapse"
+              onClick={() =>
+                update({ general: { sidebarCollapsed: !collapsed } })
+              }
+              aria-label={collapsed ? "Expandir menu" : "Contraer menu"}
+            >
+              {collapsed ? (
+                <ChevronRight size={17} />
+              ) : (
+                <ChevronLeft size={17} />
+              )}
+            </button>
+          </Tooltip>
         </div>
       </AppShell.Navbar>
       {opened && !desktop && (

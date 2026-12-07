@@ -10,7 +10,6 @@ import {
   NumberInput,
   Select,
   Stack,
-  Switch,
   Text,
   TextInput,
   Textarea,
@@ -21,6 +20,9 @@ import {
   Barcode,
   Check,
   Minus,
+  Info,
+  PanelRightOpen,
+  PanelRightClose,
   Plus,
   ReceiptText,
   ShoppingCart,
@@ -86,6 +88,7 @@ export default function Pos() {
   const refresh = useRefreshProducts();
   const { settings, update } = usePreferences();
   const mobile = useMediaQuery("(max-width: 1000px)");
+  const showPanel = !mobile && settings.general.cartMode === "panel";
   const [state, setState] = useState(() => readOrders(profile!.uid));
   const [stored, setStored] = useState(true),
     [busy, setBusy] = useState(false),
@@ -95,6 +98,8 @@ export default function Pos() {
     [cart, setCart] = useState(false),
     [checkout, setCheckout] = useState(false),
     [cancel, setCancel] = useState(false);
+  const [detailId, setDetailId] = useState("");
+  const detail = products.find((p) => p.id === detailId);
   const [visibleCount, setVisibleCount] = useState(60);
   useEffect(() => setVisibleCount(60), [query, letter]);
   const [sale, setSale] = useState<Sale | null>(null);
@@ -418,21 +423,27 @@ export default function Pos() {
             }
           }}
         />
-        <Switch
-          label="Pushbuy"
-          checked={settings.general.pushbuy}
-          onChange={(e) =>
-            update({ general: { pushbuy: e.currentTarget.checked } })
-          }
-        />
-        <Button
-          variant="light"
-          data-cart-target
-          onClick={() => setCart(true)}
-          leftSection={<ShoppingCart size={17} />}
-        >
-          {count}
-        </Button>
+        {!showPanel && (
+          <div className="pos-cart-tools">
+            {!mobile && (
+              <Tool
+                label="Mostrar carrito lateral"
+                onClick={() => update({ general: { cartMode: "panel" } })}
+              >
+                <PanelRightOpen size={19} />
+              </Tool>
+            )}
+            <Tool
+              label={`Abrir carrito: ${count} unidades, ${money(totals.total)} Bs`}
+              onClick={() => setCart(true)}
+            >
+              <span className="cart-trigger" data-cart-target>
+                <ShoppingCart size={21} />
+                <span>{count}</span>
+              </span>
+            </Tool>
+          </div>
+        )}
       </div>
       {!stored && (
         <Alert color="orange">
@@ -457,7 +468,9 @@ export default function Pos() {
           </button>
         ))}
       </div>
-      <div className="pos-workspace">
+      <div
+        className={`pos-workspace ${showPanel ? "cart-panel" : "cart-icon"}`}
+      >
         <section className="pos-products">
           {isPending ? (
             <Busy />
@@ -482,21 +495,31 @@ export default function Pos() {
                           quantity(product, 1, event.currentTarget);
                       }}
                     >
-                      <button
-                        className="pos-image"
-                        disabled={!settings.general.pushbuy || locked}
-                        aria-label={`Comprar ${product.nombre}`}
-                        onClick={(e) => quantity(product, 1, e.currentTarget)}
-                      >
-                        <ProductImage
-                          url={product.imagenUrl}
-                          name={product.nombre}
-                        />
-                        <span className="image-code">{product.codigo}</span>
-                        {selected > 0 && (
-                          <span className="selected-count">{selected}</span>
-                        )}
-                      </button>
+                      <div className="pos-visual">
+                        <button
+                          className="pos-image"
+                          disabled={!settings.general.pushbuy || locked}
+                          aria-label={`Comprar ${product.nombre}`}
+                          onClick={(e) => quantity(product, 1, e.currentTarget)}
+                        >
+                          <ProductImage
+                            url={product.imagenUrl}
+                            name={product.nombre}
+                          />
+                          <span className="image-code">{product.codigo}</span>
+                          {selected > 0 && (
+                            <span className="selected-count">{selected}</span>
+                          )}
+                        </button>
+                        <div className="product-detail-trigger">
+                          <Tool
+                            label={`Detalles de ${product.nombre}`}
+                            onClick={() => setDetailId(product.id)}
+                          >
+                            <Info size={20} />
+                          </Tool>
+                        </div>
+                      </div>
                       <div className="pos-product-info">
                         <h3>{product.nombre}</h3>
                         <Group justify="space-between" gap={4}>
@@ -557,33 +580,56 @@ export default function Pos() {
             </>
           )}
         </section>
-        {!mobile && (
+        {showPanel && (
           <aside className="desktop-cart" data-cart-target>
             <div className="section-heading">
               <h2>Venta actual</h2>
-              <ShoppingCart size={18} />
+              <Tool
+                label="Ocultar carrito lateral"
+                onClick={() => update({ general: { cartMode: "icon" } })}
+              >
+                <PanelRightClose size={18} />
+              </Tool>
             </div>
             {cartContent}
           </aside>
         )}
       </div>
-      {mobile && (
-        <button className="mobile-total" onClick={() => setCart(true)}>
-          <ShoppingCart size={18} />
-          <span>{count} unid.</span>
-          <strong>{money(totals.total)} Bs</strong>
-          <span>Ver venta</span>
-        </button>
-      )}
       <Drawer
-        opened={!!mobile && cart}
+        opened={!showPanel && cart}
         onClose={() => setCart(false)}
         title="Venta actual"
         position="right"
-        size="100%"
+        size={mobile ? "100%" : 420}
       >
         {cartContent}
       </Drawer>
+      <Modal
+        opened={!!detail}
+        onClose={() => setDetailId("")}
+        title={detail?.nombre}
+        centered
+      >
+        {detail && (
+          <Stack gap="sm">
+            <Group justify="space-between">
+              <Badge variant="light">{detail.codigo}</Badge>
+              <Text>{money(detail.precioVenta)} Bs</Text>
+            </Group>
+            <Text
+              size="sm"
+              style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+            >
+              {detail.descripcion || "Sin descripcion."}
+            </Text>
+            <Text size="xs" c="dimmed">
+              {detail.stock === ""
+                ? "Stock libre"
+                : `${detail.stock} unidades disponibles`}
+            </Text>
+          </Stack>
+        )}
+      </Modal>
       <Modal
         opened={checkout}
         onClose={() => !busy && setCheckout(false)}

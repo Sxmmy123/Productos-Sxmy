@@ -1,6 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { money, lowStock, saleDateRange, saleItemsFromProducts, saleTotals, summarizeSales, validateOrder } from "../app/shared/services/sales-domain.js";
+import { analysisPeriodRange, localDateKey, money, lowStock, saleDateRange, saleItemsFromProducts, saleTotals, summarizeSales, validateOrder } from "../app/shared/services/sales-domain.js";
+
+test("analysis presets include today, cross calendar boundaries and clamp months without overflowing", () => {
+    const now = new Date(2026, 11, 7, 16, 30);
+    const expected = { "1d": "2026-12-07", "3d": "2026-12-05", "7d": "2026-12-01", "1m": "2026-11-08", "3m": "2026-09-08", "1y": "2025-12-08" };
+    for (const [period, from] of Object.entries(expected)) {
+        const range = analysisPeriodRange(period, now);
+        assert.equal(localDateKey(range.start), from);
+        assert.equal(localDateKey(range.end), "2026-12-08");
+        assert.equal(range.start.getHours(), 0);
+        assert(range.end > now);
+    }
+    assert.equal(localDateKey(analysisPeriodRange("1m", new Date(2024, 2, 30)).start), "2024-02-29");
+    assert.equal(localDateKey(analysisPeriodRange("1y", new Date(2024, 1, 28)).start), "2023-02-28");
+    assert.throws(() => analysisPeriodRange("bad"), /Periodo/);
+    assert.throws(() => analysisPeriodRange("1d", new Date("invalid")), /Fecha/);
+});
 
 test("money and discounts preserve cents and reject invalid totals", () => {
     assert.equal(money(0.1 + 0.2), 0.3);

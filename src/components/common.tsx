@@ -8,6 +8,7 @@ import {
   Modal,
   Select,
   Stack,
+  Switch,
   Text,
   Tooltip,
 } from "@mantine/core";
@@ -15,6 +16,48 @@ import { AlertTriangle, ImageOff, Printer, X } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { usePreferences } from "../core/session";
 import type { Sale } from "../types";
+
+export function Toggle({
+  label,
+  description,
+  checked,
+  onChange,
+  disabled = false,
+  collapsed = false,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  collapsed?: boolean;
+}) {
+  return (
+    <Tooltip
+      label={description}
+      multiline
+      w={240}
+      withArrow
+      position="right"
+      events={{ hover: true, focus: true, touch: true }}
+    >
+      <div
+        className="preference-toggle"
+        data-collapsed={collapsed || undefined}
+      >
+        <Switch
+          size="sm"
+          label={collapsed ? undefined : label}
+          aria-label={label}
+          labelPosition="left"
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onChange(e.currentTarget.checked)}
+        />
+      </div>
+    </Tooltip>
+  );
+}
 
 export function Tool({
   label,

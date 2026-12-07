@@ -1,5 +1,6 @@
 const choices = {
     theme: ["light", "dark"],
+    cartMode: ["panel", "icon"],
     productView: ["table", "cards", "compact"],
     productSort: ["codigo", "precio-asc", "precio-desc", "stock", "nombre", "fecha"],
     printFormat: ["letter", "ticket80", "ticket58"]
@@ -7,7 +8,7 @@ const choices = {
 
 export function defaultPreferences() {
     return {
-        general: { theme: "light", sidebarCollapsed: false, sounds: true, pushbuy: false },
+        general: { theme: "light", sidebarCollapsed: false, sounds: true, pushbuy: false, cartMode: "panel" },
         products: { view: "table", sort: "codigo", showActive: true, showDisabled: false, onlyNoImage: false, onlyLowStock: false, showPriceHistory: false },
         printing: { format: "letter" }
     };
@@ -26,6 +27,7 @@ export function normalizePreferences(input = {}) {
         if (values.includes(value[group]?.[key])) result[group][key] = value[group][key];
     };
     select("general", "theme", choices.theme);
+    select("general", "cartMode", choices.cartMode);
     select("products", "view", choices.productView);
     select("products", "sort", choices.productSort);
     select("printing", "format", choices.printFormat);

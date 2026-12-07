@@ -157,6 +157,34 @@ test("existing sales notes remain immutable", async () => {
     assert.equal((await commit([{ delete: `${documents}/ventas/order-1` }], user.token)).status, 403);
 });
 
+function customerWrite(user, patch = {}) {
+    const data = { cliente: "Samuel", clienteActualizadoPorUid: user.uid, ...patch };
+    return { ...write("ventas/order-1", data), updateMask: { fieldPaths: Object.keys(data) }, updateTransforms: [{ fieldPath: "clienteActualizadoAt", setToServerValue: "REQUEST_TIME" }] };
+}
+for (const name of ["admin", "cajero"]) test(`${name} can correct a customer with server audit fields, leaving financial fields intact`, async () => {
+    await commit(saleWrites(users.admin), users.admin.token);
+    const result = await commit([customerWrite(users[name])], users[name].token);
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    const saved = await request(`/v1/${documents}/ventas/order-1`);
+    assert.equal(saved.body.fields.cliente.stringValue, "Samuel");
+    assert.equal(saved.body.fields.total.integerValue, "40");
+    assert.equal(saved.body.fields.clienteActualizadoPorUid.stringValue, users[name].uid);
+});
+for (const name of ["missing", "inactive", "visitor"]) test(`${name} cannot correct a customer`, async () => {
+    await commit(saleWrites(users.admin), users.admin.token);
+    assert.equal((await commit([customerWrite(users[name])], users[name].token)).status, 403);
+});
+test("customer-only updates reject financial edits, forged attribution, invalid names and client timestamps", async () => {
+    await commit(saleWrites(users.admin), users.admin.token);
+    for (const patch of [{ total: 1 }, { items: [] }, { numero: "999999" }, { vendedorUid: users.cajero.uid }, { descuento: 1 }, { createdAt: "forged" }, { clienteActualizadoPorUid: users.cajero.uid }, { cliente: "" }, { cliente: "   " }, { cliente: "\t\n" }, { cliente: "x".repeat(201) }]) {
+        const result = await commit([customerWrite(users.admin, patch)], users.admin.token);
+        assert.equal(result.status, 403, JSON.stringify(patch));
+    }
+    const forged = customerWrite(users.admin, { clienteActualizadoAt: "2026-01-01" }); delete forged.updateTransforms;
+    assert.equal((await commit([forged], users.admin.token)).status, 403);
+    assert.equal((await commit([customerWrite(users.admin)], "")).status, 403);
+});
+
 function purchaseWrites(user, { id = "purchase-1", patch = {}, aliases = 1 } = {}) {
     const purchase = write(`compras/${id}`, {
         requestId: id, proveedor: "Proveedor", fecha: "2026-10-15", textoOriginal: "6 motores 60 Bs",

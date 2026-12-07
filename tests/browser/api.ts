@@ -88,7 +88,24 @@ export const api: any = {
     hasMore: false,
     cursor: null,
   }),
-  getSales: async () => sales,
+  getSales: async (filters: any = {}) =>
+    sales.filter(
+      (s) =>
+        (!filters.start || s.fechaOrden >= filters.start.getTime()) &&
+        (!filters.end || s.fechaOrden < filters.end.getTime()),
+    ),
+  updateSaleCustomer: async (id: string, input: any) => {
+    if (localStorage.getItem("qa-customer-error"))
+      throw Object.assign(new Error("Conexion interrumpida"), {
+        code: "unavailable",
+      });
+    const current = sales.find((s) => s.id === id);
+    if (!current || current.cliente !== input.expectedCliente)
+      throw new Error("El cliente cambio.");
+    const updated = { ...current, cliente: input.cliente.trim() };
+    sales = sales.map((s) => (s.id === id ? updated : s));
+    return updated;
+  },
   saveSale: async (p: any) => {
     const existing = sales.find((s) => s.id === p.requestId);
     if (existing) return existing;

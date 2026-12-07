@@ -1,16 +1,30 @@
 import { useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Badge,
+  Alert,
   Button,
   Collapse,
   Group,
+  Modal,
+  Stack,
   Select,
   Table,
   Text,
   TextInput,
 } from "@mantine/core";
-import { ChevronDown, ChevronRight, Printer, Search } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  Printer,
+  Search,
+} from "lucide-react";
+import { notifications } from "@mantine/notifications";
 import { api } from "@/api";
 import { useSession } from "../../core/session";
 import {
@@ -20,9 +34,14 @@ import {
   NotePreview,
   Tool,
 } from "../../components/common";
-import { money, type Sale } from "../../types";
+import { errorText, money, type Sale } from "../../types";
 export default function History() {
   const { profile } = useSession();
+  const client = useQueryClient();
+  const [editing, setEditing] = useState<Sale | null>(null),
+    [customer, setCustomer] = useState(""),
+    [saving, setSaving] = useState(false),
+    [problem, setProblem] = useState("");
   const [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
     [seller, setSeller] = useState(""),
@@ -50,6 +69,48 @@ export default function History() {
     if (end) end.setDate(end.getDate() + 1);
     if (start && end && start >= end) return;
     setFilters({ start, end, seller, number: number.trim() });
+  }
+  async function saveCustomer(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editing || saving) return;
+    setSaving(true);
+    setProblem("");
+    try {
+      const updated = await api.updateSaleCustomer(editing.id, {
+        cliente: customer,
+        expectedCliente: editing.cliente,
+      });
+      client.setQueriesData(
+        { queryKey: ["sales", profile!.uid] },
+        (data: any) =>
+          data
+            ? {
+                ...data,
+                pages: data.pages.map((page: any) => ({
+                  ...page,
+                  sales: page.sales.map((note: Sale) =>
+                    note.id === updated.id ? updated : note,
+                  ),
+                })),
+              }
+            : data,
+      );
+      setSale((current) =>
+        current?.id === updated.id ? (updated as Sale) : current,
+      );
+      setEditing(null);
+      notifications.show({
+        message:
+          "Cliente actualizado. La nota conserva sus productos e importes.",
+      });
+      void client.invalidateQueries({ queryKey: ["sales"] });
+      void client.invalidateQueries({ queryKey: ["search-note"] });
+    } catch (error) {
+      setProblem(errorText(error));
+      if ((error as any).code === "aborted") void result.refetch();
+    } finally {
+      setSaving(false);
+    }
   }
   return (
     <>
@@ -132,6 +193,16 @@ export default function History() {
                   <span className="sale-amount">{money(item.total)} Bs</span>
                 </button>
                 <Tool
+                  label={`Editar cliente de nota ${item.numero}`}
+                  onClick={() => {
+                    setEditing(item);
+                    setCustomer(item.cliente);
+                    setProblem("");
+                  }}
+                >
+                  <Pencil size={17} />
+                </Tool>
+                <Tool
                   label={`Imprimir nota ${item.numero}`}
                   onClick={() => setSale(item)}
                 >
@@ -193,6 +264,46 @@ export default function History() {
         </div>
       )}
       <NotePreview sale={sale} close={() => setSale(null)} />
+      <Modal
+        opened={!!editing}
+        onClose={() => !saving && setEditing(null)}
+        title={`Cliente de nota ${editing?.numero || ""}`}
+        centered
+        closeOnClickOutside={!saving}
+        closeOnEscape={!saving}
+        withCloseButton={!saving}
+      >
+        <form onSubmit={saveCustomer}>
+          <Stack>
+            <TextInput
+              label="Cliente"
+              value={customer}
+              onChange={(e) => setCustomer(e.target.value)}
+              required
+              maxLength={200}
+              autoFocus
+              disabled={saving}
+            />
+            {problem && <Alert color="orange">{problem}</Alert>}
+            <Group justify="flex-end">
+              <Button
+                variant="default"
+                onClick={() => setEditing(null)}
+                disabled={saving}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                loading={saving}
+                disabled={!customer.trim()}
+              >
+                Guardar cliente
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      </Modal>
     </>
   );
 }

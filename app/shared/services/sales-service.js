@@ -100,6 +100,33 @@ export async function saveSale(sale) {
     }
 }
 
+export async function updateSaleCustomer(id, { cliente, expectedCliente } = {}) {
+    const user = auth.currentUser;
+    if (!user) throw Object.assign(new Error("Inicia sesion para corregir el cliente."), { code: "unauthenticated" });
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(id || "") || typeof cliente !== "string" || !cliente.trim() || cliente.trim().length > 200 || typeof expectedCliente !== "string") {
+        throw Object.assign(new Error("Completa un nombre de cliente de hasta 200 caracteres."), { code: "invalid-argument" });
+    }
+    const name = cliente.trim(), ref = doc(salesRef, id);
+    try {
+        return await runTransaction(db, async transaction => {
+            const profile = (await transaction.get(doc(db, "usuarios", user.uid))).data();
+            if (auth.currentUser?.uid !== user.uid || !profile || profile.activo !== true || !["admin", "cajero"].includes(profile.rol)) {
+                throw Object.assign(new Error("Necesitas una cuenta activa de administrador o cajero."), { code: "permission-denied" });
+            }
+            const snapshot = await transaction.get(ref);
+            if (!snapshot.exists()) throw Object.assign(new Error("La nota de venta ya no existe."), { code: "not-found" });
+            const current = snapshot.data(), previousName = current.cliente || "Cliente";
+            if (previousName === name) return normalizeSale({ id, ...current });
+            if (previousName !== expectedCliente) throw Object.assign(new Error("Otro usuario cambio el cliente. Cierra este formulario y vuelve a abrir la nota actualizada."), { code: "aborted" });
+            transaction.update(ref, { cliente: name, clienteActualizadoPorUid: user.uid, clienteActualizadoAt: serverTimestamp() });
+            return normalizeSale({ id, ...current, cliente: name });
+        });
+    } catch (error) {
+        if (error.code === "permission-denied") error.message = "No se permite corregir el cliente. Revisa el perfil activo y publica la regla actualizada de ventas.";
+        throw error;
+    }
+}
+
 function constraints({ start = null, end = null, seller = "", number = "" } = {}) {
     const filters = [];
     if (start) filters.push(where("createdAt", ">=", start));

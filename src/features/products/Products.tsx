@@ -14,7 +14,6 @@ import {
   Select,
   SegmentedControl,
   Stack,
-  Switch,
   Table,
   Text,
   TextInput,
@@ -59,6 +58,7 @@ import {
   isMissingImage,
   ProductImage,
   Tool,
+  Toggle,
 } from "../../components/common";
 import { clean, errorText, money, type Product } from "../../types";
 import { lowStock } from "../../../app/shared/services/sales-domain.js";
@@ -937,12 +937,11 @@ export default function Products() {
                   onChange={(v) => setEditing({ ...editing, stockMinimo: v })}
                 />
               </div>
-              <Switch
+              <Toggle
                 label="Habilitado"
-                checked={editing.activo}
-                onChange={(e) =>
-                  setEditing({ ...editing, activo: e.currentTarget.checked })
-                }
+                description="Permite vender este producto en Tienda. Al deshabilitarlo se conserva en el inventario."
+                checked={!!editing.activo}
+                onChange={(activo) => setEditing({ ...editing, activo })}
               />
               {problem && <Alert color="red">{problem}</Alert>}
               <Button loading={busy} onClick={saveProduct}>

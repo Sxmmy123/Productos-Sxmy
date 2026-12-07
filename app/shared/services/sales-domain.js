@@ -60,6 +60,25 @@ export function localDateKey(value) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
+export function analysisPeriodRange(period, now = new Date()) {
+    const end = new Date(now);
+    if (!Number.isFinite(end.getTime())) throw new Error("Fecha no valida.");
+    end.setHours(0, 0, 0, 0);
+    end.setDate(end.getDate() + 1);
+    const start = new Date(end);
+    const days = { "1d": 1, "3d": 3, "7d": 7 }[period];
+    const months = { "1m": 1, "3m": 3, "1y": 12 }[period];
+    if (days) start.setDate(start.getDate() - days);
+    else if (months) {
+        const day = start.getDate();
+        start.setDate(1);
+        start.setMonth(start.getMonth() - months);
+        const lastDay = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+        start.setDate(Math.min(day, lastDay));
+    } else throw new Error("Periodo no valido.");
+    return { start, end };
+}
+
 export function lowStock(product) {
     return product.activo !== false && product.stock !== "" && product.stock != null && product.stockMinimo !== "" && product.stockMinimo != null && Number(product.stock) <= Number(product.stockMinimo);
 }

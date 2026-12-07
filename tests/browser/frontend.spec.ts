@@ -196,7 +196,7 @@ test("missing listed sales stay empty and do not leak from another product on mo
     animations: "disabled",
   });
 });
-for (const width of [360, 768, 1440])
+for (const width of [320, 360, 768, 1440])
   test(`responsive ${width}px: modules, theme and layout`, async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -211,12 +211,17 @@ for (const width of [360, 768, 1440])
     });
     if (width < 900)
       await page.getByRole("button", { name: "Abrir menu" }).click();
-    await page.locator(".sidebar-theme .mantine-Switch-track").click();
+    await page
+      .getByRole("button", { name: "Activar modo oscuro", exact: true })
+      .click();
     await expect(
-      page.getByRole("switch", { name: "Modo oscuro" }),
-    ).toBeChecked();
+      page.getByRole("button", { name: "Activar modo claro", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
     if (width < 900)
       await page.getByRole("button", { name: "Cerrar menu" }).click();
+    await page
+      .getByRole("tab", { name: "Ventas por dia", exact: true })
+      .click();
     await expect
       .poll(
         async () =>
@@ -270,7 +275,11 @@ test("barcode entry, Pushbuy and global search work without reloading modules", 
   await search.fill("001");
   await search.press("Enter");
   await expect(page.locator(".cart-lines")).toContainText("Motorreductor");
-  await page.locator(".pos-toolbar .mantine-Switch-track").click();
+  await page
+    .locator(".sidebar-toggles .preference-toggle")
+    .first()
+    .locator(".mantine-Switch-track")
+    .click();
   await page
     .getByRole("button", { name: "Comprar Arduino Uno con cable", exact: true })
     .click();
@@ -361,5 +370,223 @@ test("mobile purchases stay inside the viewport after interpretation", async ({
   await page.screenshot({
     path: "test-results/purchases-mobile.png",
     fullPage: true,
+  });
+});
+
+test("sidebar controls are unique, explained and settings keep only sounds and printing", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("switch", { name: "Pushbuy", exact: true }),
+  ).toHaveCount(1);
+  await page.getByRole("switch", { name: "Modo tactil", exact: true }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("Aumenta el tamano");
+  const sizes = await page
+    .locator(".sidebar-toggles .mantine-Switch-track")
+    .evaluateAll((elements) =>
+      elements.map((e) => ({
+        width: e.getBoundingClientRect().width,
+        height: e.getBoundingClientRect().height,
+      })),
+    );
+  expect(sizes[0]).toEqual(sizes[1]);
+  await page
+    .getByRole("button", { name: "Activar modo oscuro", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Activar modo claro", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page
+    .getByRole("button", { name: "Mi configuracion", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("switch", { name: "Sonidos de venta" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("switch", { name: "Pushbuy" })).toHaveCount(0);
+  await expect(dialog.getByLabel("Apariencia")).toHaveCount(0);
+  await expect(dialog.getByLabel("Formato de impresion")).toBeVisible();
+  await page.screenshot({
+    path: "test-results/settings-clean.png",
+    animations: "disabled",
+  });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Contraer menu" }).click();
+  await page.locator(".sidebar-toggles .preference-toggle").first().hover();
+  await expect(
+    page.getByRole("tooltip").filter({ hasText: "Agrega una unidad" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: "test-results/sidebar-collapsed-help.png",
+    animations: "disabled",
+  });
+});
+
+test("desktop cart changes from panel to one icon without losing items and details never add units", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page
+    .getByRole("button", {
+      name: "Detalles de Motorreductor 9V amarillo",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Componente para proyectos",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".desktop-cart .cart-lines")).toContainText(
+    "La venta esta vacia",
+  );
+  await page
+    .getByRole("button", {
+      name: "Aumentar Motorreductor 9V amarillo",
+      exact: true,
+    })
+    .first()
+    .click();
+  const before = await page
+    .locator(".pos-grid")
+    .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
+  await page
+    .getByRole("button", { name: "Ocultar carrito lateral", exact: true })
+    .click();
+  await expect(page.locator(".desktop-cart")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /^Abrir carrito:/ }),
+  ).toHaveCount(1);
+  const after = await page
+    .locator(".pos-grid")
+    .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
+  expect(after).toBe(before + 1);
+  await page.screenshot({
+    path: "test-results/store-cart-icon-desktop.png",
+    animations: "disabled",
+  });
+  await page.getByRole("button", { name: /^Abrir carrito:/ }).click();
+  await expect(page.getByRole("dialog").locator(".cart-lines")).toContainText(
+    "Motorreductor",
+  );
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(page.locator(".desktop-cart")).toHaveCount(0);
+  await page.getByRole("button", { name: "Mostrar carrito lateral" }).click();
+  await expect(page.locator(".desktop-cart .cart-lines")).toContainText(
+    "Motorreductor",
+  );
+});
+
+test("analysis defaults to top products and exposes quick periods before custom dates", async ({
+  page,
+}) => {
+  await page.goto("/#/analisis");
+  await expect(
+    page.getByRole("tab", { name: "Mas vendidos", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  const periods = page.getByRole("group", { name: "Periodo de analisis" });
+  await expect(periods.getByRole("button")).toHaveCount(6);
+  for (const label of [
+    "1 dia",
+    "3 dias",
+    "7 dias",
+    "1 mes",
+    "3 meses",
+    "1 a\u00f1o",
+  ]) {
+    await periods.getByRole("button", { name: label, exact: true }).click();
+    await expect(
+      periods.getByRole("button", { name: label, exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+  }
+  await page.getByRole("tab", { name: "Ventas por dia", exact: true }).click();
+  await expect(page.locator(".analysis-chart")).toBeVisible();
+  await page.getByLabel("Desde", { exact: true }).fill("2020-01-01");
+  await page.getByLabel("Hasta", { exact: true }).fill("2020-01-02");
+  await page.getByRole("button", { name: "Aplicar rango" }).click();
+  await expect(
+    page.getByRole("tab", { name: "Ventas por dia", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(
+    page.getByText("No hay ventas en este periodo.", { exact: true }),
+  ).toBeVisible();
+});
+
+test("history corrects a client, retains failed input and reprints the corrected note", async ({
+  page,
+}) => {
+  await page.goto("/#/historial");
+  const original = await page
+    .locator(".sale-row")
+    .first()
+    .locator(".sale-amount")
+    .innerText();
+  await page
+    .getByRole("button", { name: "Editar cliente de nota 000001", exact: true })
+    .click();
+  const modal = page.getByRole("dialog");
+  await modal.getByLabel("Cliente", { exact: false }).fill("Samuel corregido");
+  await page.evaluate(() => localStorage.setItem("qa-customer-error", "1"));
+  await modal.getByRole("button", { name: "Guardar cliente" }).click();
+  await expect(modal).toContainText("Conexion interrumpida");
+  await expect(modal.getByLabel("Cliente", { exact: false })).toHaveValue(
+    "Samuel corregido",
+  );
+  await page.evaluate(() => localStorage.removeItem("qa-customer-error"));
+  await modal.getByRole("button", { name: "Guardar cliente" }).click();
+  await expect(modal).toHaveCount(0);
+  await expect(
+    page.locator(".sale-row").first().locator(".sale-amount"),
+  ).toHaveText(original);
+  await page
+    .getByRole("button", { name: "Imprimir nota 000001", exact: true })
+    .click();
+  await expect(page.locator(".note-preview")).toContainText("Samuel corregido");
+});
+
+test("mobile uses one cart entry and sidebar Pushbuy stays reachable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: /^Abrir carrito:/ }),
+  ).toHaveCount(1);
+  await page.getByRole("button", { name: "Abrir menu" }).click();
+  await page.getByRole("switch", { name: "Pushbuy", exact: true }).check();
+  await expect(
+    page.getByRole("switch", { name: "Pushbuy", exact: true }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: "Cerrar menu" }).click();
+  await page
+    .getByRole("button", {
+      name: "Detalles de Motorreductor 9V amarillo",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "Componente para proyectos",
+  );
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: /^Abrir carrito: 0 unidades/ }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: "Comprar Motorreductor 9V amarillo",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: /^Abrir carrito: 1 unidades/ })
+    .click();
+  await expect(page.getByRole("dialog").locator(".cart-lines")).toContainText(
+    "Motorreductor",
+  );
+  await page.screenshot({
+    path: "test-results/mobile-cart-single.png",
+    animations: "disabled",
   });
 });
