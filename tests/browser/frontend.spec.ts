@@ -335,18 +335,32 @@ test("all paper sizes have visible content and the correct physical ticket width
       .click();
     await page.getByRole("option", { name: label, exact: true }).click();
     await page.getByRole("button", { name: "Imprimir", exact: true }).click();
+    await expect(page.locator("#print-note")).toHaveAttribute(
+      "data-print-format",
+      mm === 80 ? "ticket80" : mm === 58 ? "ticket58" : "letter",
+    );
     await expect(page.locator("#print-note")).toContainText("Motorreductor");
     await page.emulateMedia({ media: "print" });
     await expect(page.locator("#print-note .note-page")).toBeVisible();
     if (mm)
-      expect(
-        (await page.locator("#print-note .note-page").boundingBox())!.width,
-      ).toBeCloseTo((mm * 96) / 25.4, 0);
-    await page.pdf({
+      await expect
+        .poll(() =>
+          page
+            .locator("#print-note .note-page")
+            .evaluate((element) => element.getBoundingClientRect().width),
+        )
+        .toBeCloseTo((mm * 96) / 25.4, 0);
+    const pdf = await page.pdf({
       path: `test-results/note-${mm || "letter"}.pdf`,
       printBackground: true,
       preferCSSPageSize: true,
     });
+    const mediaBox = pdf
+      .toString("latin1")
+      .match(/\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]/);
+    expect(mediaBox).not.toBeNull();
+    const expectedWidth = mm ? (mm * 72) / 25.4 : 612;
+    expect(Math.abs(Number(mediaBox![1]) - expectedWidth)).toBeLessThan(1);
     await page.emulateMedia({ media: "screen" });
   }
 });
