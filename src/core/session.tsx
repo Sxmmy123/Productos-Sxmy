@@ -16,6 +16,7 @@ import {
 } from "firebase/auth";
 import { auth } from "../../app/shared/firebase/firebase-app.js";
 import type { Profile } from "../types";
+import { transitionTheme } from "./theme-transition";
 import {
   getPreferences,
   initializePreferences,
@@ -112,6 +113,16 @@ export const useSession = () => useContext(SessionContext);
 export const resetPassword = (email: string) =>
   sendPasswordResetEmail(auth, email.trim());
 
+function updateSettings(patch: any) {
+  const theme = patch.general?.theme;
+  if (
+    ["light", "dark"].includes(theme) &&
+    theme !== getPreferences().general.theme
+  ) {
+    transitionTheme(() => updatePreferences(patch));
+  } else updatePreferences(patch);
+}
+
 export function usePreferences() {
   const [settings, setSettings] = useState(getPreferences);
   const [status, setStatus] = useState(preferencesStatus);
@@ -128,5 +139,5 @@ export function usePreferences() {
       document.removeEventListener("sxmy:preferences-status", update);
     };
   }, []);
-  return { settings, update: updatePreferences, status };
+  return { settings, update: updateSettings, status };
 }

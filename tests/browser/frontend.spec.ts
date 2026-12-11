@@ -1,7 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-async function openCart(page: Page) {
-  await page.getByRole("button", { name: /^Abrir carrito de / }).click();
-}
+import { test, expect } from "@playwright/test";
+import { openCart } from "./pos";
 test.beforeEach(async ({ page }) => {
   await page.route("https://**", (route) => route.abort());
   await page.addInitScript(() => {
@@ -231,6 +229,10 @@ for (const width of [320, 360, 768, 1440])
     ).toHaveAttribute("aria-pressed", "true");
     if (width < 900)
       await page.getByRole("button", { name: "Cerrar menu" }).click();
+    await expect(page.locator("html")).not.toHaveAttribute(
+      "data-theme-transition",
+      /./,
+    );
     await page
       .getByRole("tab", { name: "Ventas por dia", exact: true })
       .click();
@@ -469,7 +471,7 @@ test("desktop uses only the floating cart and products fill the former side pane
   );
   await page.keyboard.press("Escape");
   await expect(page.locator(".desktop-cart, .pos-cart-tools")).toHaveCount(0);
-  await expect(page.locator(".client-cart-fab")).toHaveCount(1);
+  await expect(page.locator(".capsule-cart")).toHaveCount(1);
   await expect(
     page.getByRole("button", {
       name: /^Abrir carrito de Sin nombre: 0 unidades/,
@@ -500,7 +502,7 @@ test("desktop uses only the floating cart and products fill the former side pane
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.locator(".desktop-cart")).toHaveCount(0);
-  await expect(page.locator(".client-cart-fab")).toHaveCount(1);
+  await expect(page.locator(".capsule-cart")).toHaveCount(1);
   await openCart(page);
   await expect(page.getByRole("dialog").locator(".cart-lines")).toContainText(
     "Motorreductor",
@@ -579,9 +581,7 @@ test("mobile uses one cart entry and sidebar Pushbuy stays reachable", async ({
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: /^Abrir carrito de / }),
-  ).toHaveCount(1);
+  await expect(page.locator(".capsule-cart")).toHaveCount(1);
   await page.getByRole("button", { name: "Abrir menu" }).click();
   await page.getByRole("switch", { name: "Pushbuy", exact: true }).check();
   await expect(
@@ -609,9 +609,7 @@ test("mobile uses one cart entry and sidebar Pushbuy stays reachable", async ({
       exact: true,
     })
     .click();
-  await page
-    .getByRole("button", { name: /^Abrir carrito de Sin nombre: 1 unidades/ })
-    .click();
+  await openCart(page);
   await expect(page.getByRole("dialog").locator(".cart-lines")).toContainText(
     "Motorreductor",
   );

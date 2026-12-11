@@ -49,7 +49,7 @@ import {
   restoreOrders,
   startOrder,
 } from "./orders.mjs";
-import ClientDock from "./ClientDock";
+import SaleCapsule from "./SaleCapsule";
 import { playCartSound } from "../../../app/modules/tienda/cart-audio.js";
 
 function readOrders(uid: string) {
@@ -265,7 +265,7 @@ export default function Pos() {
     }
   }
   const clientDock = (
-    <ClientDock
+    <SaleCapsule
       orders={state.orders}
       active={state.active}
       busy={busy}
