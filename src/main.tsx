@@ -18,6 +18,7 @@ import "@mantine/notifications/styles.css";
 import "../app/shared/sale-note/styles.css";
 import "./styles.css";
 import { SessionProvider, usePreferences, useSession } from "./core/session";
+import { useThemeTransition } from "./core/useThemeTransition";
 const Shell = lazy(() => import("./core/Shell"));
 import Login from "./features/login/Login";
 import { Busy } from "./components/common";
@@ -108,6 +109,7 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 function App() {
   const { profile, checking, error, retry, logout } = useSession(),
     { settings } = usePreferences();
+  useThemeTransition(settings.general.theme);
   return (
     <MantineProvider
       theme={theme}

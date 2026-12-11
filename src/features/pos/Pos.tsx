@@ -3,12 +3,10 @@ import {
   Alert,
   Badge,
   Button,
-  Checkbox,
   Drawer,
   Group,
   Modal,
   NumberInput,
-  Select,
   Stack,
   Text,
   TextInput,
@@ -21,12 +19,9 @@ import {
   Check,
   Minus,
   Info,
-  PanelRightOpen,
-  PanelRightClose,
   Plus,
   ReceiptText,
-  ShoppingCart,
-  Trash2,
+  UserRound,
   X,
 } from "lucide-react";
 import { api } from "@/api";
@@ -52,7 +47,9 @@ import {
   orderKey,
   orderTotals,
   restoreOrders,
+  startOrder,
 } from "./orders.mjs";
+import ClientDock from "./ClientDock";
 import { playCartSound } from "../../../app/modules/tienda/cart-audio.js";
 
 function readOrders(uid: string) {
@@ -86,9 +83,8 @@ export default function Pos() {
   const { profile } = useSession();
   const { data: products = [], isPending, error, refetch } = useProducts();
   const refresh = useRefreshProducts();
-  const { settings, update } = usePreferences();
+  const { settings } = usePreferences();
   const mobile = useMediaQuery("(max-width: 1000px)");
-  const showPanel = !mobile && settings.general.cartMode === "panel";
   const [state, setState] = useState(() => readOrders(profile!.uid));
   const [stored, setStored] = useState(true),
     [busy, setBusy] = useState(false),
@@ -99,6 +95,8 @@ export default function Pos() {
     [checkout, setCheckout] = useState(false),
     [cancel, setCancel] = useState(false);
   const [detailId, setDetailId] = useState("");
+  const [addingClient, setAddingClient] = useState(false);
+  const [clientName, setClientName] = useState("");
   const detail = products.find((p) => p.id === detailId);
   const [visibleCount, setVisibleCount] = useState(60);
   useEffect(() => setVisibleCount(60), [query, letter]);
@@ -266,33 +264,35 @@ export default function Pos() {
       setBusy(false);
     }
   }
+  const clientDock = (
+    <ClientDock
+      orders={state.orders}
+      active={state.active}
+      busy={busy}
+      select={(id) => {
+        setState((s: any) => ({ ...s, active: id }));
+        setProblem("");
+      }}
+      open={() => setCart(true)}
+      add={() => {
+        setClientName("");
+        setAddingClient(true);
+      }}
+    />
+  );
   const cartContent = (
     <div className="cart-content">
-      <div className="order-tabs">
-        <Select
-          aria-label="Venta pendiente"
-          data={state.orders.map((o: any, i: number) => ({
-            value: o.id,
-            label: `${o.cliente || `Venta ${i + 1}`} (${o.items.length})`,
-          }))}
-          value={state.active}
-          onChange={(id) => setState((s: any) => ({ ...s, active: id }))}
-          disabled={busy}
+      <div className="cart-client">
+        <TextInput
+          label="Cliente del pedido"
+          placeholder="Nombre (opcional)"
+          leftSection={<UserRound size={15} />}
+          value={order.cliente}
+          onChange={(e) => patch({ cliente: e.target.value })}
+          disabled={locked}
+          maxLength={200}
+          size="xs"
         />
-        <Tool
-          label="Nueva venta"
-          disabled={busy || state.orders.length >= 20}
-          onClick={() => {
-            const next = newOrder();
-            setState((s: any) => ({
-              ...s,
-              active: next.id,
-              orders: [...s.orders, next],
-            }));
-          }}
-        >
-          <Plus size={19} />
-        </Tool>
       </div>
       <div className="cart-lines">
         {!order.items.length && <Empty>La venta esta vacia.</Empty>}
@@ -406,7 +406,7 @@ export default function Pos() {
     </div>
   );
   return (
-    <>
+    <div className="pos-page">
       <div className="pos-toolbar">
         <TextInput
           ref={input}
@@ -423,27 +423,6 @@ export default function Pos() {
             }
           }}
         />
-        {!showPanel && (
-          <div className="pos-cart-tools">
-            {!mobile && (
-              <Tool
-                label="Mostrar carrito lateral"
-                onClick={() => update({ general: { cartMode: "panel" } })}
-              >
-                <PanelRightOpen size={19} />
-              </Tool>
-            )}
-            <Tool
-              label={`Abrir carrito: ${count} unidades, ${money(totals.total)} Bs`}
-              onClick={() => setCart(true)}
-            >
-              <span className="cart-trigger" data-cart-target>
-                <ShoppingCart size={21} />
-                <span>{count}</span>
-              </span>
-            </Tool>
-          </div>
-        )}
       </div>
       {!stored && (
         <Alert color="orange">
@@ -468,9 +447,7 @@ export default function Pos() {
           </button>
         ))}
       </div>
-      <div
-        className={`pos-workspace ${showPanel ? "cart-panel" : "cart-icon"}`}
-      >
+      <div className="pos-workspace">
         <section className="pos-products">
           {isPending ? (
             <Busy />
@@ -580,30 +557,55 @@ export default function Pos() {
             </>
           )}
         </section>
-        {showPanel && (
-          <aside className="desktop-cart" data-cart-target>
-            <div className="section-heading">
-              <h2>Venta actual</h2>
-              <Tool
-                label="Ocultar carrito lateral"
-                onClick={() => update({ general: { cartMode: "icon" } })}
-              >
-                <PanelRightClose size={18} />
-              </Tool>
-            </div>
-            {cartContent}
-          </aside>
-        )}
       </div>
+      {!cart && clientDock}
       <Drawer
-        opened={!showPanel && cart}
+        opened={cart}
         onClose={() => setCart(false)}
-        title="Venta actual"
+        title={
+          order.cliente.trim() ? `Carrito · ${order.cliente.trim()}` : "Carrito"
+        }
         position="right"
         size={mobile ? "100%" : 420}
+        zIndex={120}
+        classNames={{ body: "cart-drawer-body" }}
       >
         {cartContent}
+        {cart && clientDock}
       </Drawer>
+      <Modal
+        opened={addingClient}
+        onClose={() => setAddingClient(false)}
+        title="Agregar cliente"
+        centered
+        size="sm"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (busy || state.orders.length >= 20) return;
+            setState((s: any) => startOrder(s, clientName));
+            setAddingClient(false);
+            setCart(false);
+            setProblem("");
+            input.current?.focus();
+          }}
+        >
+          <Stack gap="md">
+            <TextInput
+              label="Nombre del cliente"
+              placeholder="Opcional"
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              maxLength={200}
+              data-autofocus
+            />
+            <Button type="submit" leftSection={<Plus size={17} />}>
+              Iniciar pedido
+            </Button>
+          </Stack>
+        </form>
+      </Modal>
       <Modal
         opened={!!detail}
         onClose={() => setDetailId("")}
@@ -688,6 +690,6 @@ export default function Pos() {
         Se eliminara este borrador, no las otras ventas pendientes.
       </Confirm>
       <NotePreview sale={sale} close={() => setSale(null)} />
-    </>
+    </div>
   );
 }

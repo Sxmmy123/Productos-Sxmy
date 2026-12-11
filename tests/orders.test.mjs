@@ -8,6 +8,7 @@ import {
   restoreOrders,
   orderTotals,
   orderKey,
+  startOrder,
 } from "../src/features/pos/orders.mjs";
 const p = {
   id: "motor",
@@ -68,4 +69,46 @@ test("currency totals use cents and do not silently change a cached sale price",
   o = changeQuantity(o, { ...p, precioVenta: 0.2 }, 1);
   assert.equal(o.items[0].precio, 0.1);
   assert.equal(orderTotals(o).total, 0.2);
+});
+
+test("a named client reuses an untouched cart and another client keeps the first order intact", () => {
+  const empty = newOrder();
+  const initial = { version: 1, active: empty.id, orders: [empty] };
+  const first = startOrder(initial, "  Ana  ");
+  assert.equal(first.orders.length, 1);
+  assert.equal(first.active, empty.id);
+  assert.equal(first.orders[0].cliente, "Ana");
+  first.orders[0] = changeQuantity(first.orders[0], p, 2);
+  first.orders[0].descuento = 3;
+  first.orders[0].telefono = "77777777";
+  const second = startOrder(first, "Luis");
+  assert.equal(second.orders.length, 2);
+  assert.deepEqual(second.orders[0], first.orders[0]);
+  assert.notEqual(second.active, first.active);
+  assert.equal(second.orders[1].cliente, "Luis");
+  assert.deepEqual(restoreOrders(JSON.stringify(second)), second);
+  const completed = completeOrder(second, second.active);
+  assert.deepEqual(completed.orders, first.orders);
+  assert.equal(completed.active, first.active);
+});
+
+test("starting clients never overwrites customer details or a pending confirmation and enforces the limit", () => {
+  for (const patch of [
+    { telefono: "777" },
+    { direccion: "Centro" },
+    { pending: { requestId: "pending" } },
+  ]) {
+    const order = { ...newOrder(), ...patch };
+    const state = { version: 1, active: order.id, orders: [order] };
+    const next = startOrder(state, "Nuevo");
+    assert.equal(next.orders.length, 2);
+    assert.deepEqual(next.orders[0], order);
+  }
+  const orders = Array.from({ length: 20 }, () => ({
+    ...newOrder(),
+    cliente: "Cliente",
+  }));
+  const full = { version: 1, active: orders[0].id, orders };
+  assert.throws(() => startOrder(full, "Otro"), /20 pedidos/);
+  assert.equal(full.orders.length, 20);
 });

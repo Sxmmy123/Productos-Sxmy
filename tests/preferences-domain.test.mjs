@@ -8,9 +8,9 @@ test('preferences reject unknown values and keep independent defaults', () => {
     const settings = normalizePreferences({ general: { theme: 'unsafe', sounds: 'false' }, products: { view: 'unknown', showPriceHistory: true }, printing: { format: '80mm; color:red' }, admin: true });
     assert.equal(settings.general.theme, 'light');
     assert.equal(settings.general.sounds, true);
-    assert.equal(settings.general.cartMode, 'panel');
-    assert.equal(normalizePreferences({ general: { cartMode: 'unknown' } }).general.cartMode, 'panel');
-    assert.equal(patchPreferences(settings, { general: { cartMode: 'icon' } }).general.cartMode, 'icon');
+    assert.equal('cartMode' in settings.general, false);
+    assert.equal('cartMode' in normalizePreferences({ general: { cartMode: 'panel' } }).general, false);
+    assert.equal('cartMode' in patchPreferences(settings, { general: { cartMode: 'icon' } }).general, false);
     assert.equal(settings.products.view, 'table');
     assert.equal(settings.products.showPriceHistory, true);
     assert.equal(settings.printing.format, 'letter');

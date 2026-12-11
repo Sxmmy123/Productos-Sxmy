@@ -16,6 +16,31 @@ export function emptyOrders() {
   const order = newOrder();
   return { version: 1, active: order.id, orders: [order] };
 }
+export function startOrder(state, cliente = "", id = crypto.randomUUID()) {
+  const current = state.orders.find((order) => order.id === state.active);
+  const reuse =
+    current &&
+    !current.items.length &&
+    !current.pending &&
+    !current.cliente.trim() &&
+    !current.telefono.trim() &&
+    !current.direccion.trim() &&
+    !Number(current.descuento);
+  const order = {
+    ...newOrder(reuse ? current.id : id),
+    cliente: cliente.trim().slice(0, 200),
+  };
+  if (reuse)
+    return {
+      ...state,
+      orders: state.orders.map((item) =>
+        item.id === current.id ? order : item,
+      ),
+    };
+  if (state.orders.length >= 20)
+    throw new Error("Maximo 20 pedidos pendientes.");
+  return { ...state, active: order.id, orders: [...state.orders, order] };
+}
 export function restoreOrders(raw) {
   try {
     const value = typeof raw === "string" ? JSON.parse(raw) : raw;

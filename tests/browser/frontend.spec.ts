@@ -1,4 +1,7 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+async function openCart(page: Page) {
+  await page.getByRole("button", { name: /^Abrir carrito de / }).click();
+}
 test.beforeEach(async ({ page }) => {
   await page.route("https://**", (route) => route.abort());
   await page.addInitScript(() => {
@@ -28,7 +31,15 @@ test("POS persists multiple orders, retries safely, then prints a nonempty note"
     })
     .first()
     .click();
-  await page.getByRole("button", { name: "Nueva venta" }).click();
+  await page
+    .getByRole("button", { name: "Agregar cliente", exact: true })
+    .click();
+  await page
+    .getByLabel("Nombre del cliente", { exact: true })
+    .fill("Cliente prueba");
+  await page
+    .getByRole("button", { name: "Iniciar pedido", exact: true })
+    .click();
   await page
     .getByRole("button", {
       name: "Aumentar Arduino Uno con cable",
@@ -37,6 +48,7 @@ test("POS persists multiple orders, retries safely, then prints a nonempty note"
     .first()
     .click();
   await page.reload();
+  await openCart(page);
   await expect(page.locator(".cart-lines")).toContainText("Arduino Uno");
   await page
     .getByRole("button", { name: "Nota de venta", exact: true })
@@ -274,7 +286,9 @@ test("barcode entry, Pushbuy and global search work without reloading modules", 
   const search = page.getByPlaceholder("Buscar producto o codigo");
   await search.fill("001");
   await search.press("Enter");
+  await openCart(page);
   await expect(page.locator(".cart-lines")).toContainText("Motorreductor");
+  await page.keyboard.press("Escape");
   await page
     .locator(".sidebar-toggles .preference-toggle")
     .first()
@@ -283,7 +297,9 @@ test("barcode entry, Pushbuy and global search work without reloading modules", 
   await page
     .getByRole("button", { name: "Comprar Arduino Uno con cable", exact: true })
     .click();
+  await openCart(page);
   await expect(page.locator(".cart-lines")).toContainText("Arduino");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Buscar productos o notas" }).click();
   await page.getByLabel("Busqueda global", { exact: true }).fill("Protoboard");
   await page.locator(".search-result").first().click();
@@ -437,7 +453,7 @@ test("sidebar controls are unique, explained and settings keep only sounds and p
   });
 });
 
-test("desktop cart changes from panel to one icon without losing items and details never add units", async ({
+test("desktop uses only the floating cart and products fill the former side panel space", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -452,9 +468,13 @@ test("desktop cart changes from panel to one icon without losing items and detai
     "Componente para proyectos",
   );
   await page.keyboard.press("Escape");
-  await expect(page.locator(".desktop-cart .cart-lines")).toContainText(
-    "La venta esta vacia",
-  );
+  await expect(page.locator(".desktop-cart, .pos-cart-tools")).toHaveCount(0);
+  await expect(page.locator(".client-cart-fab")).toHaveCount(1);
+  await expect(
+    page.getByRole("button", {
+      name: /^Abrir carrito de Sin nombre: 0 unidades/,
+    }),
+  ).toBeVisible();
   await page
     .getByRole("button", {
       name: "Aumentar Motorreductor 9V amarillo",
@@ -462,33 +482,27 @@ test("desktop cart changes from panel to one icon without losing items and detai
     })
     .first()
     .click();
-  const before = await page
+  const columns = await page
     .locator(".pos-grid")
     .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
-  await page
-    .getByRole("button", { name: "Ocultar carrito lateral", exact: true })
-    .click();
-  await expect(page.locator(".desktop-cart")).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: /^Abrir carrito:/ }),
-  ).toHaveCount(1);
-  const after = await page
-    .locator(".pos-grid")
-    .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").length);
-  expect(after).toBe(before + 1);
+  expect(columns).toBe(4);
+  const grid = await page.locator(".pos-grid").boundingBox();
+  const workspace = await page.locator(".pos-workspace").boundingBox();
+  expect(grid!.width).toBeCloseTo(workspace!.width, 0);
   await page.screenshot({
     path: "test-results/store-cart-icon-desktop.png",
     animations: "disabled",
   });
-  await page.getByRole("button", { name: /^Abrir carrito:/ }).click();
+  await openCart(page);
   await expect(page.getByRole("dialog").locator(".cart-lines")).toContainText(
     "Motorreductor",
   );
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.locator(".desktop-cart")).toHaveCount(0);
-  await page.getByRole("button", { name: "Mostrar carrito lateral" }).click();
-  await expect(page.locator(".desktop-cart .cart-lines")).toContainText(
+  await expect(page.locator(".client-cart-fab")).toHaveCount(1);
+  await openCart(page);
+  await expect(page.getByRole("dialog").locator(".cart-lines")).toContainText(
     "Motorreductor",
   );
 });
@@ -566,7 +580,7 @@ test("mobile uses one cart entry and sidebar Pushbuy stays reachable", async ({
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
   await expect(
-    page.getByRole("button", { name: /^Abrir carrito:/ }),
+    page.getByRole("button", { name: /^Abrir carrito de / }),
   ).toHaveCount(1);
   await page.getByRole("button", { name: "Abrir menu" }).click();
   await page.getByRole("switch", { name: "Pushbuy", exact: true }).check();
@@ -585,7 +599,9 @@ test("mobile uses one cart entry and sidebar Pushbuy stays reachable", async ({
   );
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("button", { name: /^Abrir carrito: 0 unidades/ }),
+    page.getByRole("button", {
+      name: /^Abrir carrito de Sin nombre: 0 unidades/,
+    }),
   ).toBeVisible();
   await page
     .getByRole("button", {
@@ -594,7 +610,7 @@ test("mobile uses one cart entry and sidebar Pushbuy stays reachable", async ({
     })
     .click();
   await page
-    .getByRole("button", { name: /^Abrir carrito: 1 unidades/ })
+    .getByRole("button", { name: /^Abrir carrito de Sin nombre: 1 unidades/ })
     .click();
   await expect(page.getByRole("dialog").locator(".cart-lines")).toContainText(
     "Motorreductor",
